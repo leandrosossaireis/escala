@@ -14,11 +14,22 @@ const AUTH_SESSION_KEY = "escala_facil_pro_admin_session";
 const ADMIN_AUTH_KEY = "escala_facil_pro_admin_cred_v2";
 const GITHUB_SYNC_KEY = "escala_facil_pro_github_sync";
 
-// Salted SHA-256 hash of the default master password ("escala_pro_salt_v1:" + password)
-// Ensures the plaintext password is never exposed in the source code or JS bundle.
+// Salted SHA-256 hashes of built-in admin accounts ("escala_pro_salt_v1:" + password)
+// Ensures plaintext passwords are never exposed in the source code or JS bundle.
 const PASSWORD_SALT = "escala_pro_salt_v1:";
 const DEFAULT_ADMIN_PASSWORD_HASH =
   "94f051c85fb236647fd83ef4fdba506704e84c527a116d642341502472219313";
+const BUILT_IN_ADMIN_USERS = [
+  {
+    username: "admin",
+    passwordHash: DEFAULT_ADMIN_PASSWORD_HASH,
+  },
+  {
+    username: "heliponto",
+    passwordHash:
+      "b37d3f7f88bca442fc99fc5b571fdc9fb988c59acaf561dbec95901339bd8244",
+  },
+];
 
 export async function hashPassword(password) {
   const input = `${PASSWORD_SALT}${String(password)}`;
@@ -248,7 +259,8 @@ export function getAdminCredentials() {
 
 export async function verifyAdminLogin(emailInput, passwordInput) {
   const creds = getAdminCredentials();
-  const cleanInput = passwordInput.trim();
+  const normalizedUser = String(emailInput || "").trim().toLowerCase();
+  const cleanInput = String(passwordInput || "").trim();
 
   if (
     cleanInput.startsWith("github_pat_") ||
@@ -259,20 +271,29 @@ export async function verifyAdminLogin(emailInput, passwordInput) {
     return { valid: true, autoConfiguredToken: true };
   }
 
-  const userMatches =
-    !creds.email ||
-    emailInput.trim().toLowerCase() === creds.email.trim().toLowerCase() ||
-    emailInput.trim().toLowerCase() === "admin";
-
   const inputHash = await hashPassword(passwordInput);
   const cleanInputHash =
     cleanInput !== passwordInput ? await hashPassword(cleanInput) : inputHash;
 
+  // Check built-in admin accounts (e.g. Admin, Heliponto) — case-insensitive username
+  const builtInMatch = BUILT_IN_ADMIN_USERS.some(
+    (acc) =>
+      acc.username === normalizedUser &&
+      (inputHash === acc.passwordHash || cleanInputHash === acc.passwordHash)
+  );
+  if (builtInMatch) {
+    return { valid: true, autoConfiguredToken: false };
+  }
+
+  // Check custom credentials saved in localStorage
+  const userMatches =
+    !creds.email ||
+    normalizedUser === creds.email.trim().toLowerCase() ||
+    normalizedUser === "admin";
+
   const targetHash = creds.passwordHash || DEFAULT_ADMIN_PASSWORD_HASH;
   const passMatches =
-    inputHash === targetHash ||
-    cleanInputHash === targetHash ||
-    cleanInputHash === DEFAULT_ADMIN_PASSWORD_HASH;
+    inputHash === targetHash || cleanInputHash === targetHash;
 
   return { valid: userMatches && passMatches, autoConfiguredToken: false };
 }
