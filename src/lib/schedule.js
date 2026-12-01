@@ -968,6 +968,14 @@ export function buildCalendar({
           });
           if (targetTeam && matchedSub && teamStatuses[targetTeam.id]?.member_statuses) {
             const targetEntry = teamStatuses[targetTeam.id];
+            const currentSubStatus = targetEntry.member_statuses[matchedSub];
+
+            // Never overwrite someone who is already on vacation or absent (e.g. if an admin created a
+            // manual override on the substitute's team and selected the absent person in "Substituto")
+            if (currentSubStatus === "ferias" || currentSubStatus === "ausencia") {
+              continue;
+            }
+
             const subPrevBase = targetEntry.base_status;
             const dutyActiveStatus =
               weekday === 0
@@ -986,8 +994,11 @@ export function buildCalendar({
             const subNote = ovr.note || defaultSubNote;
 
             // Attach the note & swap role ONLY to the substitute member, never to their partner!
-            targetEntry.member_notes[matchedSub] = subNote;
-            targetEntry.member_note_explicit[matchedSub] = true;
+            // Preserve an explicit note already set on the substitute's own team unless this is a swap.
+            if (ovr.status === "troca" || !targetEntry.member_notes[matchedSub]) {
+              targetEntry.member_notes[matchedSub] = subNote;
+              targetEntry.member_note_explicit[matchedSub] = true;
+            }
             if (ovr.status === "troca") {
               targetEntry.member_swap_role[matchedSub] = "in";
             }
@@ -998,12 +1009,15 @@ export function buildCalendar({
                 if (ovr.custom_name) {
                   targetEntry.custom_name = ovr.custom_name;
                 }
-              } else if (targetEntry.status === "folga") {
-                targetEntry.status = "alteracao";
+                targetEntry.note =
+                  ovr.note || targetEntry.note || defaultSubNote;
+              } else {
+                if (targetEntry.status === "folga") {
+                  targetEntry.status = "alteracao";
+                }
+                targetEntry.note =
+                  targetEntry.note || ovr.note || defaultSubNote;
               }
-              // Always propagate the edited ovr.note to the substitute's team card so both cards show the exact same description!
-              targetEntry.note =
-                ovr.note || targetEntry.note || defaultSubNote;
             }
           }
         }
@@ -1022,6 +1036,11 @@ export function buildCalendar({
           });
           if (targetTeam && matchedSub && teamStatuses[targetTeam.id]?.member_statuses) {
             const targetEntry = teamStatuses[targetTeam.id];
+            const currentSubStatus = targetEntry.member_statuses[matchedSub];
+            if (currentSubStatus === "ferias" || currentSubStatus === "ausencia") {
+              continue;
+            }
+
             const subPrevBase = targetEntry.base_status;
             const dutyActiveStatus =
               weekday === 0
@@ -1040,15 +1059,17 @@ export function buildCalendar({
             const subNote = abs.note || defaultSubNote;
 
             // Attach the note ONLY to the substitute member, never to their partner!
-            targetEntry.member_notes[matchedSub] = subNote;
-            targetEntry.member_note_explicit[matchedSub] = true;
+            if (!targetEntry.member_notes[matchedSub]) {
+              targetEntry.member_notes[matchedSub] = subNote;
+              targetEntry.member_note_explicit[matchedSub] = true;
+            }
 
             if (targetTeam.id !== team.id) {
               if (targetEntry.status === "folga") {
                 targetEntry.status = "alteracao";
               }
               targetEntry.note =
-                abs.note || targetEntry.note || defaultSubNote;
+                targetEntry.note || abs.note || defaultSubNote;
             }
           }
         }

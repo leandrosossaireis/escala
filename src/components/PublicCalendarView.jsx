@@ -1953,10 +1953,25 @@ export default function PublicCalendarView({
                             {hasDifferentMemberStatuses && (
                               <div className="pt-1.5 border-t border-[#F2F1EC] flex flex-wrap items-center gap-1.5">
                                 {memberEntries.map(([mName, mSt]) => {
-                                  const mcKey =
-                                    STATUS_META[mSt]?.colorKey || "folga";
+                                  const isPastDay = modalDate <= todayIso;
+                                  const isWorkedOnOffDay =
+                                    mSt === "alteracao" ||
+                                    (mSt === "trabalha" &&
+                                      entry?.base_status === "folga");
+                                  const mcKey = isWorkedOnOffDay
+                                    ? "alteracao"
+                                    : STATUS_META[mSt]?.colorKey || "folga";
                                   const mBg = colors[mcKey];
                                   const mFg = getContrastColor(mBg);
+                                  const mLabel = isWorkedOnOffDay
+                                    ? isPastDay
+                                      ? "Trabalhou na Folga"
+                                      : "Trabalha na Folga"
+                                    : mSt === "trabalha"
+                                    ? isPastDay
+                                      ? "Trabalhou"
+                                      : "Trabalha"
+                                    : STATUS_META[mSt]?.short || mSt;
                                   return (
                                     <span
                                       key={mName}
@@ -1966,7 +1981,7 @@ export default function PublicCalendarView({
                                       }}
                                       className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
                                     >
-                                      {mName}: {STATUS_META[mSt]?.short || mSt}
+                                      {mName}: {mLabel}
                                     </span>
                                   );
                                 })}
