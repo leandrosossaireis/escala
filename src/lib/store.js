@@ -18,7 +18,7 @@ const GITHUB_SYNC_KEY = "escala_facil_pro_github_sync";
 // Ensures plaintext passwords are never exposed in the source code or JS bundle.
 const PASSWORD_SALT = "escala_pro_salt_v1:";
 const DEFAULT_ADMIN_PASSWORD_HASH =
-  "94f051c85fb236647fd83ef4fdba506704e84c527a116d642341502472219313";
+  "666147ee4bbdcf50954c04c1a504f4a2fa953aa0c50aa9837e99a4ec301a56d4";
 const BUILT_IN_ADMIN_USERS = [
   {
     username: "admin",
