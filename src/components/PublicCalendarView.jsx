@@ -745,10 +745,19 @@ export default function PublicCalendarView({
               const matchesStatusFilter =
                 selectedStatus === "all" ||
                 (singleSelectedTeam
-                  ? cellStatus === selectedStatus
-                  : visibleTeams.some(
-                      (t) => dayInfo?.teams?.[t.id]?.status === selectedStatus
-                    ));
+                  ? cellStatus === selectedStatus ||
+                    Object.values(
+                      singleTeamEntry?.member_statuses || {}
+                    ).includes(selectedStatus)
+                  : visibleTeams.some((t) => {
+                      const te = dayInfo?.teams?.[t.id];
+                      return (
+                        te?.status === selectedStatus ||
+                        Object.values(te?.member_statuses || {}).includes(
+                          selectedStatus
+                        )
+                      );
+                    }));
 
               const matchesHolidayFilter =
                 !onlyHolidays || Boolean(dayInfo?.holiday);
@@ -991,23 +1000,54 @@ export default function PublicCalendarView({
                         const st = entry?.status || "folga";
                         const colorKey = STATUS_META[st]?.colorKey || "folga";
                         const dotColor = colors[colorKey] || "#EF4444";
+                        const memberEntries = Object.entries(
+                          entry?.member_statuses || {}
+                        );
+                        const uniqueMemberStatuses = [
+                          ...new Set(memberEntries.map(([, mst]) => mst)),
+                        ];
+                        const isMixedStatus =
+                          memberEntries.length > 1 &&
+                          uniqueMemberStatuses.length > 1;
+                        const dotBackground = isMixedStatus
+                          ? `linear-gradient(135deg, ${
+                              colors[
+                                STATUS_META[uniqueMemberStatuses[0]]?.colorKey ||
+                                  "folga"
+                              ] || dotColor
+                            } 50%, ${
+                              colors[
+                                STATUS_META[uniqueMemberStatuses[1]]?.colorKey ||
+                                  "folga"
+                              ] || dotColor
+                            } 50%)`
+                          : dotColor;
                         const wd = getWeekday(iso);
                         const isSun = wd === 0;
                         const isToday = iso === todayIso;
                         const isPast = iso < todayIso;
                         const matchesStatus =
-                          selectedStatus === "all" || st === selectedStatus;
+                          selectedStatus === "all" ||
+                          st === selectedStatus ||
+                          uniqueMemberStatuses.includes(selectedStatus);
                         const matchesHol =
                           !onlyHolidays || Boolean(dayInfo?.holiday);
+
+                        const statusSummaryText = isMixedStatus
+                          ? memberEntries
+                              .map(
+                                ([mName, mSt]) =>
+                                  `${mName}: ${STATUS_META[mSt]?.short || mSt}`
+                              )
+                              .join(" | ")
+                          : STATUS_META[st]?.label;
 
                         return (
                           <div
                             key={`${team.id}-${iso}`}
                             onClick={() => openDayModal(iso)}
-                            title={`${formatDayMonth(iso)} · ${team.name} · ${
-                              STATUS_META[st]?.label
-                            }${
-                              entry?.custom_name
+                            title={`${formatDayMonth(iso)} · ${team.name} · ${statusSummaryText}${
+                              !isMixedStatus && entry?.custom_name
                                 ? ` (${entry.custom_name})`
                                 : ""
                             }`}
@@ -1021,7 +1061,7 @@ export default function PublicCalendarView({
                           >
                             <span
                               style={{
-                                backgroundColor: dotColor,
+                                background: dotBackground,
                                 opacity:
                                   !matchesStatus || !matchesHol
                                     ? 0.15

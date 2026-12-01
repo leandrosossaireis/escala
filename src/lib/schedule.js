@@ -568,6 +568,47 @@ export function buildCalendar({
       : team.name.split("/").map((s) => s.trim()).filter(Boolean);
   }
 
+  function normalizeNameForMatch(name) {
+    return String(name || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
+  }
+
+  function findMatchingMember(members, targetName) {
+    if (!targetName || !Array.isArray(members) || members.length === 0) {
+      return null;
+    }
+    const targetNorm = normalizeNameForMatch(targetName);
+    if (!targetNorm) return null;
+
+    // 1. Exact match (case & accent insensitive, plus Alison/Alisson alias)
+    const exact = members.find((m) => {
+      const mNorm = normalizeNameForMatch(m);
+      return (
+        mNorm === targetNorm ||
+        (targetNorm === "alisson" && mNorm === "alison") ||
+        (targetNorm === "alison" && mNorm === "alisson")
+      );
+    });
+    if (exact) return exact;
+
+    // 2. Parenthetical nickname/alias match (e.g. "Tilú" <-> "Victor H. (Tilú)")
+    const aliasMatches = members.filter((m) => {
+      const mNorm = normalizeNameForMatch(m);
+      const mParen = mNorm.match(/\(([^)]+)\)/)?.[1]?.trim();
+      const tParen = targetNorm.match(/\(([^)]+)\)/)?.[1]?.trim();
+      if (mParen && mParen === targetNorm) return true;
+      if (tParen && tParen === mNorm) return true;
+      if (mParen && tParen && mParen === tParen) return true;
+      return false;
+    });
+    if (aliasMatches.length === 1) return aliasMatches[0];
+
+    return null;
+  }
+
   // Build final requested range
   const rangeDays = listDaysInRange(startIso, endIso);
   const daysResult = {};
@@ -620,6 +661,9 @@ export function buildCalendar({
       let customName = null;
       const members = getTeamMembers(team);
       const memberStatuses = {};
+      const memberNotes = {};
+      const memberNoteExplicit = {};
+      const memberSwapRole = {};
       for (const m of members) {
         memberStatuses[m] = baseStatus;
       }
@@ -627,23 +671,42 @@ export function buildCalendar({
       // Apply Vacation / Absence (whole team or single member of the duo)
       const dayAbsences = findAbsences(team.id, iso);
       let activeRemainingMembers = [...members];
+      const individualAbsentMembers = new Set();
 
       for (const absence of dayAbsences) {
         const absStatus = absence.kind === "ausencia" ? "ausencia" : "ferias";
         note = absence.note || note;
 
-        if (absence.member && members.includes(absence.member)) {
+        const matchedAbsMember = findMatchingMember(members, absence.member);
+        if (absence.member && matchedAbsMember) {
           // Only 1 person of the duo is on vacation/absence!
-          memberStatuses[absence.member] = absStatus;
+          individualAbsentMembers.add(matchedAbsMember);
+          memberStatuses[matchedAbsMember] = absStatus;
+          if (absence.note) {
+            memberNotes[matchedAbsMember] = absence.note;
+            memberNoteExplicit[matchedAbsMember] = true;
+          }
           activeRemainingMembers = activeRemainingMembers.filter(
-            (m) => m !== absence.member
+            (m) => m !== matchedAbsMember
           );
           if (absence.substitute_member) {
             activeRemainingMembers.push(absence.substitute_member);
-            memberStatuses[absence.substitute_member] =
-              baseStatus === "folga" ? "troca" : baseStatus;
+            const subInOtherTeam = activeTeams.some(
+              (t) =>
+                t.id !== team.id &&
+                Boolean(
+                  findMatchingMember(getTeamMembers(t), absence.substitute_member)
+                )
+            );
+            if (!subInOtherTeam) {
+              memberStatuses[absence.substitute_member] =
+                baseStatus === "folga" ? "troca" : baseStatus;
+              if (absence.note) {
+                memberNotes[absence.substitute_member] = absence.note;
+                memberNoteExplicit[absence.substitute_member] = true;
+              }
+            }
           }
-          // Visual badge on the team row shows ferias/ausencia, while customName shows who is working and who is out
           finalStatus = absStatus;
           if (
             ["trabalha", "plantao_domingo", "plantao_feriado", "alteracao"].includes(
@@ -654,11 +717,11 @@ export function buildCalendar({
               activeRemainingMembers.length > 0
                 ? `${activeRemainingMembers.join(" / ")} (trabalha)`
                 : "";
-            customName = `${absence.member} (${
+            customName = `${matchedAbsMember} (${
               absStatus === "ferias" ? "Férias" : "Ausente"
             })${workingStr ? ` · ${workingStr}` : ""}`;
           } else {
-            customName = `${absence.member} (${
+            customName = `${matchedAbsMember} (${
               absStatus === "ferias" ? "Férias" : "Ausente"
             })`;
           }
@@ -667,6 +730,10 @@ export function buildCalendar({
           finalStatus = absStatus;
           for (const m of members) {
             memberStatuses[m] = absStatus;
+            if (absence.note) {
+              memberNotes[m] = absence.note;
+              memberNoteExplicit[m] = true;
+            }
           }
         }
       }
@@ -689,6 +756,9 @@ export function buildCalendar({
             : ovr.status;
         const restDayStatus = isRealHoliday ? "feriado" : "folga";
 
+        const matchedOvrMember = findMatchingMember(members, ovr.member);
+        const matchedOvrMemberOut = findMatchingMember(members, ovr.member_out);
+
         if (ovr.custom_name && ovr.status === "troca") {
           // When custom_name is present on a duty swap (e.g. "Lucas / Alison"),
           // any member of this team whose name is in custom_name is ON DUTY (Plantão),
@@ -696,32 +766,178 @@ export function buildCalendar({
           const customList = ovr.custom_name
             .split("/")
             .map((s) => s.trim())
-            .filter(Boolean)
-            .map((n) => (n === "Alisson" ? "Alison" : n));
+            .filter(Boolean);
 
+          const outMembers = [];
           for (const m of members) {
-            memberStatuses[m] = customList.includes(m)
-              ? dutyActiveStatus
-              : restDayStatus;
+            const isWorkingInCustom = customList.some((cn) =>
+              Boolean(findMatchingMember([m], cn))
+            );
+            if (isWorkingInCustom) {
+              memberStatuses[m] = dutyActiveStatus;
+            } else {
+              memberStatuses[m] = restDayStatus;
+              outMembers.push(m);
+            }
           }
-        } else if (ovr.member && members.includes(ovr.member)) {
+
+          // Attribute the swap note ONLY to the member(s) who actually swapped out (or whole team if both swapped)
+          if (matchedOvrMemberOut) {
+            memberSwapRole[matchedOvrMemberOut] = "out";
+            if (ovr.note) {
+              memberNotes[matchedOvrMemberOut] = ovr.note;
+              memberNoteExplicit[matchedOvrMemberOut] = true;
+            }
+          } else if (outMembers.length > 0 && outMembers.length < members.length) {
+            for (const om of outMembers) {
+              memberSwapRole[om] = "out";
+              if (ovr.note) {
+                memberNotes[om] = ovr.note;
+                memberNoteExplicit[om] = true;
+              }
+            }
+          } else {
+            for (const m of members) {
+              memberSwapRole[m] = "team";
+              if (ovr.note) {
+                memberNotes[m] = ovr.note;
+                memberNoteExplicit[m] = true;
+              }
+            }
+          }
+        } else if (ovr.member && matchedOvrMember) {
           // Individual member adjustment
-          memberStatuses[ovr.member] = ovr.status;
-        } else if (ovr.member_out && members.includes(ovr.member_out)) {
-          // Smart 1-person swap: member_out rested, the remaining partner of this team worked the duty
+          memberStatuses[matchedOvrMember] = ovr.status;
+          if (ovr.note) {
+            memberNotes[matchedOvrMember] = ovr.note;
+            memberNoteExplicit[matchedOvrMember] = true;
+          }
+          if (ovr.status === "troca") {
+            memberSwapRole[matchedOvrMember] = "out";
+          }
+          // If this is a partial vacation/absence with custom_name naming a partner as working (e.g. "Igor / Tilú"),
+          // ensure that partner stays working even if a team-wide absence also overlapped this day.
+          if (
+            (ovr.status === "ferias" || ovr.status === "ausencia") &&
+            ovr.custom_name &&
+            members.length > 1
+          ) {
+            const customParts = ovr.custom_name
+              .split("/")
+              .map((s) => s.trim())
+              .filter(Boolean);
+            for (const m of members) {
+              if (
+                m !== matchedOvrMember &&
+                customParts.some((cp) => Boolean(findMatchingMember([m], cp)))
+              ) {
+                memberStatuses[m] =
+                  baseStatus === "folga" || baseStatus === "feriado"
+                    ? "trabalha"
+                    : baseStatus;
+              }
+            }
+          }
+        } else if (ovr.member_out && matchedOvrMemberOut) {
+          // Smart 1-person swap: member_out rested, the remaining partner of this team worked their scheduled duty
           for (const m of members) {
             memberStatuses[m] =
-              m === ovr.member_out ? restDayStatus : dutyActiveStatus;
+              m === matchedOvrMemberOut ? restDayStatus : dutyActiveStatus;
+          }
+          memberSwapRole[matchedOvrMemberOut] = "out";
+          if (ovr.note) {
+            memberNotes[matchedOvrMemberOut] = ovr.note;
+            memberNoteExplicit[matchedOvrMemberOut] = true;
           }
         } else {
-          for (const m of members) {
-            memberStatuses[m] =
-              ovr.status === "troca" ? dutyActiveStatus : ovr.status;
+          // No specific member chosen ("A dupla toda"):
+          // If status is ferias/ausencia on a multi-member team, avoid clobbering a partner who is
+          // explicitly listed as working in custom_name (e.g. "Igor / Tilú") or when an individual
+          // absence on the same day already identified who is out.
+          let partialTargets = null;
+          let workingInCustom = [];
+          if (
+            (ovr.status === "ferias" || ovr.status === "ausencia") &&
+            members.length > 1
+          ) {
+            if (ovr.custom_name) {
+              const customParts = ovr.custom_name
+                .split("/")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              workingInCustom = members.filter((m) =>
+                customParts.some((cp) => Boolean(findMatchingMember([m], cp)))
+              );
+              const absentFromCustom = members.filter(
+                (m) => !workingInCustom.includes(m)
+              );
+              if (workingInCustom.length > 0 && absentFromCustom.length > 0) {
+                partialTargets = absentFromCustom;
+              }
+            }
+            if (
+              !partialTargets &&
+              individualAbsentMembers.size > 0 &&
+              individualAbsentMembers.size < members.length
+            ) {
+              partialTargets = [...individualAbsentMembers];
+            }
+          }
+
+          if (partialTargets) {
+            for (const wm of workingInCustom) {
+              memberStatuses[wm] =
+                baseStatus === "folga" || baseStatus === "feriado"
+                  ? "trabalha"
+                  : baseStatus;
+              delete memberNotes[wm];
+              delete memberNoteExplicit[wm];
+            }
+            for (const targetM of partialTargets) {
+              memberStatuses[targetM] = ovr.status;
+              if (ovr.note) {
+                memberNotes[targetM] = ovr.note;
+                memberNoteExplicit[targetM] = true;
+              }
+            }
+          } else {
+            for (const m of members) {
+              memberStatuses[m] =
+                ovr.status === "troca" ? dutyActiveStatus : ovr.status;
+              if (ovr.status === "troca") {
+                memberSwapRole[m] = "team";
+              }
+              if (ovr.note) {
+                memberNotes[m] = ovr.note;
+                memberNoteExplicit[m] = true;
+              }
+            }
           }
         }
 
         if (ovr.custom_name) {
           customName = ovr.custom_name;
+        }
+      }
+
+      // When a duo has mixed statuses (e.g. Welliton on Férias while Igor works normal),
+      // keep the team badge reflecting active work instead of marking the whole duo as "Férias"/"Ausência".
+      const allMemberSts = Object.values(memberStatuses);
+      const uniqueMemberSts = new Set(allMemberSts);
+      if (uniqueMemberSts.size > 1 && finalStatus !== "troca") {
+        const workingPriority = [
+          "plantao_feriado",
+          "plantao_domingo",
+          "alteracao",
+          "trabalha",
+        ];
+        const activeSt = workingPriority.find((st) => allMemberSts.includes(st));
+        if (activeSt) {
+          finalStatus = activeSt;
+        } else if (allMemberSts.includes("ferias")) {
+          finalStatus = "ferias";
+        } else if (allMemberSts.includes("ausencia")) {
+          finalStatus = "ausencia";
         }
       }
 
@@ -731,6 +947,9 @@ export function buildCalendar({
         note,
         custom_name: customName,
         member_statuses: memberStatuses,
+        member_notes: memberNotes,
+        member_note_explicit: memberNoteExplicit,
+        member_swap_role: memberSwapRole,
       };
     }
 
@@ -742,11 +961,14 @@ export function buildCalendar({
       );
       for (const ovr of ovrs) {
         if (ovr.member_in) {
-          const targetTeam = activeTeams.find((t) =>
-            getTeamMembers(t).includes(ovr.member_in)
-          );
-          if (targetTeam && teamStatuses[targetTeam.id]?.member_statuses) {
-            const subPrevBase = teamStatuses[targetTeam.id].base_status;
+          let matchedSub = null;
+          const targetTeam = activeTeams.find((t) => {
+            matchedSub = findMatchingMember(getTeamMembers(t), ovr.member_in);
+            return Boolean(matchedSub);
+          });
+          if (targetTeam && matchedSub && teamStatuses[targetTeam.id]?.member_statuses) {
+            const targetEntry = teamStatuses[targetTeam.id];
+            const subPrevBase = targetEntry.base_status;
             const dutyActiveStatus =
               weekday === 0
                 ? "plantao_domingo"
@@ -755,25 +977,33 @@ export function buildCalendar({
                 : subPrevBase === "folga"
                 ? "alteracao"
                 : "trabalha";
-            teamStatuses[targetTeam.id].member_statuses[ovr.member_in] =
-              dutyActiveStatus;
+            targetEntry.member_statuses[matchedSub] = dutyActiveStatus;
+
+            const outPerson = ovr.member || ovr.member_out || team.name;
+            const defaultSubNote = `${matchedSub} trabalhou cobrindo ${outPerson} (equipe ${team.name})${
+              subPrevBase === "folga" ? " em seu dia de folga" : ""
+            }`;
+            const subNote = ovr.note || defaultSubNote;
+
+            // Attach the note & swap role ONLY to the substitute member, never to their partner!
+            targetEntry.member_notes[matchedSub] = subNote;
+            targetEntry.member_note_explicit[matchedSub] = true;
+            if (ovr.status === "troca") {
+              targetEntry.member_swap_role[matchedSub] = "in";
+            }
 
             if (targetTeam.id !== team.id) {
               if (ovr.status === "troca") {
-                teamStatuses[targetTeam.id].status = "troca";
+                targetEntry.status = "troca";
                 if (ovr.custom_name) {
-                  teamStatuses[targetTeam.id].custom_name = ovr.custom_name;
+                  targetEntry.custom_name = ovr.custom_name;
                 }
-              } else if (teamStatuses[targetTeam.id].status === "folga") {
-                teamStatuses[targetTeam.id].status = "alteracao";
+              } else if (targetEntry.status === "folga") {
+                targetEntry.status = "alteracao";
               }
-              const outPerson = ovr.member || ovr.member_out || team.name;
-              const defaultSubNote = `${ovr.member_in} trabalhou cobrindo ${outPerson} (equipe ${team.name})${
-                subPrevBase === "folga" ? " em seu dia de folga" : ""
-              }`;
               // Always propagate the edited ovr.note to the substitute's team card so both cards show the exact same description!
-              teamStatuses[targetTeam.id].note =
-                ovr.note || teamStatuses[targetTeam.id].note || defaultSubNote;
+              targetEntry.note =
+                ovr.note || targetEntry.note || defaultSubNote;
             }
           }
         }
@@ -782,11 +1012,17 @@ export function buildCalendar({
       const dayAbsences = findAbsences(team.id, iso);
       for (const abs of dayAbsences) {
         if (abs.substitute_member) {
-          const targetTeam = activeTeams.find((t) =>
-            getTeamMembers(t).includes(abs.substitute_member)
-          );
-          if (targetTeam && teamStatuses[targetTeam.id]?.member_statuses) {
-            const subPrevBase = teamStatuses[targetTeam.id].base_status;
+          let matchedSub = null;
+          const targetTeam = activeTeams.find((t) => {
+            matchedSub = findMatchingMember(
+              getTeamMembers(t),
+              abs.substitute_member
+            );
+            return Boolean(matchedSub);
+          });
+          if (targetTeam && matchedSub && teamStatuses[targetTeam.id]?.member_statuses) {
+            const targetEntry = teamStatuses[targetTeam.id];
+            const subPrevBase = targetEntry.base_status;
             const dutyActiveStatus =
               weekday === 0
                 ? "plantao_domingo"
@@ -795,19 +1031,24 @@ export function buildCalendar({
                 : subPrevBase === "folga"
                 ? "alteracao"
                 : "trabalha";
-            teamStatuses[targetTeam.id].member_statuses[abs.substitute_member] =
-              dutyActiveStatus;
+            targetEntry.member_statuses[matchedSub] = dutyActiveStatus;
+
+            const outPerson = abs.member || team.name;
+            const defaultSubNote = `${matchedSub} trabalhou cobrindo férias/ausência de ${outPerson}${
+              subPrevBase === "folga" ? " em seu dia de folga" : ""
+            }`;
+            const subNote = abs.note || defaultSubNote;
+
+            // Attach the note ONLY to the substitute member, never to their partner!
+            targetEntry.member_notes[matchedSub] = subNote;
+            targetEntry.member_note_explicit[matchedSub] = true;
 
             if (targetTeam.id !== team.id) {
-              if (teamStatuses[targetTeam.id].status === "folga") {
-                teamStatuses[targetTeam.id].status = "alteracao";
+              if (targetEntry.status === "folga") {
+                targetEntry.status = "alteracao";
               }
-              const outPerson = abs.member || team.name;
-              const defaultSubNote = `${abs.substitute_member} trabalhou cobrindo férias/ausência de ${outPerson}${
-                subPrevBase === "folga" ? " em seu dia de folga" : ""
-              }`;
-              teamStatuses[targetTeam.id].note =
-                abs.note || teamStatuses[targetTeam.id].note || defaultSubNote;
+              targetEntry.note =
+                abs.note || targetEntry.note || defaultSubNote;
             }
           }
         }
@@ -977,6 +1218,9 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
       const entry = day.teams?.[team.id];
       if (!entry) continue;
       const memberStatuses = entry.member_statuses || {};
+      const memberNotes = entry.member_notes || {};
+      const memberNoteExplicit = entry.member_note_explicit || {};
+      const memberSwapRole = entry.member_swap_role || {};
 
       for (const [mName, mStatus] of Object.entries(memberStatuses)) {
         const normalized =
@@ -988,6 +1232,11 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
         const isExtraOffDayWork =
           mStatus === "alteracao" ||
           (entry.base_status === "folga" && mStatus === "trabalha");
+
+        // Strictly per-member note and swap role so observations never leak to other teammates
+        const mNote = memberNotes[mName] || null;
+        const mHasExplicitNote = Boolean(memberNoteExplicit[mName] && mNote);
+        const mSwapRole = memberSwapRole[mName] || null;
 
         if (
           [
@@ -1004,20 +1253,20 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
           if (mStatus === "plantao_domingo") {
             emp.plantoesDomingo++;
             emp.totalTrabalhado++;
-            const isSwap = entry.status === "troca";
+            const isSwap = mSwapRole === "in" || mSwapRole === "team";
             emp.datesWorked.push({
               date: day.date,
               type: isSwap
                 ? "Plantão de domingo (Troca)"
                 : "Plantão de domingo",
-              note: entry.note,
+              note: mNote,
             });
             emp.occurrences.push({
               date: day.date,
               badge: isSwap ? "Trabalhou na Troca (Domingo)" : "Plantão Dom.",
               color: "domingo",
               description:
-                entry.note ||
+                mNote ||
                 (isSwap
                   ? `Trabalhou no plantão de domingo (${
                       entry.custom_name || team.name
@@ -1027,14 +1276,14 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
           } else if (mStatus === "plantao_feriado") {
             emp.plantoesFeriado++;
             emp.totalTrabalhado++;
-            const isSwap = entry.status === "troca";
+            const isSwap = mSwapRole === "in" || mSwapRole === "team";
             const holName = day.holiday?.name || "Feriado";
             emp.datesWorked.push({
               date: day.date,
               type: isSwap
                 ? `Plantão feriado (${holName} · Troca)`
                 : `Plantão feriado (${holName})`,
-              note: entry.note,
+              note: mNote,
             });
             emp.occurrences.push({
               date: day.date,
@@ -1043,9 +1292,9 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
                 : `Plantão Fer.`,
               color: "feriado",
               description:
-                entry.note ||
+                mNote ||
                 `Plantão no feriado de ${holName}${
-                  entry.custom_name ? ` (${entry.custom_name})` : ""
+                  isSwap && entry.custom_name ? ` (${entry.custom_name})` : ""
                 }`,
             });
           } else if (isExtraOffDayWork || mStatus === "troca") {
@@ -1055,14 +1304,14 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
             emp.datesWorked.push({
               date: day.date,
               type: "Dia Adicional / Cobertura (na Folga)",
-              note: entry.note,
+              note: mNote,
             });
             emp.occurrences.push({
               date: day.date,
               badge: "Dia Adicional (+R$)",
               color: "adicional",
               description:
-                entry.note ||
+                mNote ||
                 "Trabalhou em dia que seria sua folga (cobertura / adicional)",
             });
           } else {
@@ -1071,14 +1320,14 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
             emp.datesWorked.push({
               date: day.date,
               type: "Dia normal",
-              note: entry.note,
+              note: mNote,
             });
-            if (entry.note && entry.status !== "trabalha") {
+            if (mHasExplicitNote) {
               emp.occurrences.push({
                 date: day.date,
                 badge: "Observação",
                 color: "normal",
-                description: entry.note,
+                description: mNote,
               });
             }
           }
@@ -1092,7 +1341,7 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
               badge: mStatus === "ferias" ? "Férias" : "Ausência",
               color: mStatus,
               description:
-                entry.note ||
+                mNote ||
                 (mStatus === "ferias"
                   ? "Em período de férias"
                   : "Ausência registrada"),
@@ -1101,16 +1350,23 @@ export function buildEmployeeWorkdaySummary(calendarData, teams, services = []) 
         } else {
           if (emp.teamId === team.id && !creditedOnDay.has(dayKey)) {
             emp.folgas++;
-            if (entry.status === "troca") {
+            if (mSwapRole === "out" || mSwapRole === "team") {
               emp.occurrences.push({
                 date: day.date,
                 badge: "Folgou na Troca",
                 color: "folga",
                 description:
-                  entry.note ||
+                  mNote ||
                   `Coberto em troca de plantão (${
                     entry.custom_name || team.name
                   })`,
+              });
+            } else if (mHasExplicitNote) {
+              emp.occurrences.push({
+                date: day.date,
+                badge: "Observação",
+                color: "normal",
+                description: mNote,
               });
             }
           }
