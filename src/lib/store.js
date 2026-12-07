@@ -176,11 +176,11 @@ export function saveAppState(state, markAsAdminEdit = false) {
 }
 
 export async function fetchPublishedEscalaData() {
-  // 1. Fetch live public/escala-data.json directly from GitHub Raw / API with cache-busting so updates appear immediately (< 2 seconds) without waiting for GitHub Pages rebuild!
+  const cacheBust = Date.now();
   const rawUrls = [
-    `https://api.github.com/repos/leandrosossaireis/escala/contents/public/escala-data.json?ref=main&t=${Date.now()}`,
-    `https://raw.githubusercontent.com/leandrosossaireis/escala/main/public/escala-data.json?t=${Date.now()}`,
-    `./escala-data.json?t=${Date.now()}`,
+    `https://raw.githubusercontent.com/leandrosossaireis/escala/main/public/escala-data.json?t=${cacheBust}`,
+    `https://api.github.com/repos/leandrosossaireis/escala/contents/public/escala-data.json?ref=main&t=${cacheBust}`,
+    `./escala-data.json?t=${cacheBust}`,
   ];
 
   for (const url of rawUrls) {
@@ -189,16 +189,24 @@ export async function fetchPublishedEscalaData() {
       const res = await fetch(url, {
         cache: "no-store",
         headers: isApi
-          ? { Accept: "application/vnd.github.raw+json" }
-          : undefined,
+          ? { Accept: "application/vnd.github.raw+json", "Cache-Control": "no-cache" }
+          : { "Cache-Control": "no-cache" },
       });
       if (!res.ok) continue;
-      const data = await res.json();
+
+      let data = await res.json();
+
+      // O endpoint da API pode retornar o arquivo codificado/base64 em vez do JSON direto.
+      if (isApi && data?.content) {
+        const cleanBase64 = String(data.content).replace(/\n/g, "");
+        data = JSON.parse(atob(cleanBase64));
+      }
+
       if (data && data.teams && data.settings) {
         return normalizeState(data);
       }
     } catch {
-      // fallback to next URL
+      // tenta a próxima fonte
     }
   }
   return null;

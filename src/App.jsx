@@ -56,15 +56,23 @@ export default function App() {
     }
 
     loadLatestFromCloud();
-    const timer = window.setInterval(loadLatestFromCloud, 10000);
+    const timer = window.setInterval(loadLatestFromCloud, 5000);
 
-    const onFocus = () => loadLatestFromCloud();
+    const onFocus = () => {
+      if (!document.hidden) loadLatestFromCloud();
+    };
+    const onVisibilityChange = () => {
+      if (!document.hidden) loadLatestFromCloud();
+    };
+
     window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       active = false;
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 
