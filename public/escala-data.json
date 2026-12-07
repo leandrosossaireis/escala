@@ -1,4 +1,5 @@
 {
+  "updated_at": 1796664004038,
   "settings": {
     "schedule_anchor": "2026-11-02",
     "anchor_group": "A",
@@ -19,42 +20,43 @@
     "rate_dia_normal": 0,
     "rate_plantao_domingo": 150,
     "rate_plantao_feriado": 180,
+    "rate_dia_adicional": 150,
     "rate_servico_bonus": 0
   },
   "teams": [
     {
       "id": "6ae3ae28910b0403b224d7a4",
-      "name": "Lucas / Felipe",
+      "name": "Lucas / Felipe M.",
       "kind": "campo",
       "group": "A",
       "order": 1,
       "active": true,
       "members": [
         "Lucas",
-        "Felipe"
+        "Felipe M."
       ]
     },
     {
       "id": "6ae3ae28910b0403b224d7a5",
-      "name": "Facão / Alison",
+      "name": "Leandro C.(Facão) / Alison",
       "kind": "campo",
       "group": "A",
       "order": 2,
       "active": true,
       "members": [
-        "Facão",
+        "Leandro C.(Facão)",
         "Alison"
       ]
     },
     {
       "id": "6ae3ae28910b0403b224d7a6",
-      "name": "Tilú / Fernando",
+      "name": "Victor H.(Tilú) / Fernando",
       "kind": "campo",
       "group": "A",
       "order": 3,
       "active": true,
       "members": [
-        "Tilú",
+        "Victor H.(Tilú)",
         "Fernando"
       ]
     },
@@ -64,7 +66,7 @@
       "kind": "campo",
       "group": "B",
       "order": 4,
-      "active": true,
+      "active": false,
       "members": [
         "Welliton",
         "Igor"
@@ -72,25 +74,25 @@
     },
     {
       "id": "6ae3ae28910b0403b224d7a8",
-      "name": "Guto / Sasa",
+      "name": "Guto / Luis S. (Sasa)",
       "kind": "campo",
       "group": "B",
       "order": 5,
-      "active": true,
+      "active": false,
       "members": [
         "Guto",
-        "Sasa"
+        "Luis S. (Sasa)"
       ]
     },
     {
       "id": "6ae3ae28910b0403b224d7a9",
-      "name": "Bigode / Eduardo",
+      "name": "João V. (Bigode) / Eduardo",
       "kind": "campo",
       "group": "B",
       "order": 6,
       "active": true,
       "members": [
-        "Bigode",
+        "João V. (Bigode)",
         "Eduardo"
       ]
     },
@@ -107,35 +109,59 @@
     },
     {
       "id": "6ae3ae28910b0403b224d7ab",
-      "name": "João",
+      "name": "João E.",
       "kind": "atendimento",
       "group": "A",
       "order": 2,
       "active": true,
       "members": [
-        "João"
+        "João E."
       ]
     },
     {
       "id": "6ae3ae28910b0403b224d7ac",
-      "name": "Leandro",
+      "name": "Leandro S.",
       "kind": "atendimento",
       "group": "B",
       "order": 3,
       "active": true,
       "members": [
-        "Leandro"
+        "Leandro S."
       ]
     },
     {
       "id": "6ae3ae28910b0403b224d7ad",
-      "name": "Victor",
+      "name": "Victor T.",
       "kind": "atendimento",
       "group": "B",
       "order": 4,
       "active": true,
       "members": [
-        "Victor"
+        "Victor T."
+      ]
+    },
+    {
+      "id": "team-1796151727861",
+      "name": "Welliton / Kauan",
+      "kind": "campo",
+      "group": "B",
+      "order": 4,
+      "active": true,
+      "members": [
+        "Welliton",
+        "Kauan"
+      ]
+    },
+    {
+      "id": "team-1796151738821",
+      "name": "Igor / Felipe",
+      "kind": "campo",
+      "group": "B",
+      "order": 5,
+      "active": true,
+      "members": [
+        "Igor",
+        "Felipe"
       ]
     }
   ],
@@ -461,6 +487,27 @@
       "status": "ferias",
       "custom_name": "Igor / Tilú",
       "note": "Tilú veio trabalhar a pedido do Guto (seria sua folga) para fazer dupla com o Igor"
+    },
+    {
+      "id": "ovr-1796151598849",
+      "date": "2026-11-29",
+      "team_id": "6ae3ae28910b0403b224d7a9",
+      "status": "troca",
+      "member_out": "João V. (Bigode)",
+      "member_in": "Lucas",
+      "custom_name": "Lucas / Eduardo",
+      "note": "Troca individual: João V. (Bigode) saiu, Lucas cobriu"
+    },
+    {
+      "id": "ovr-1796643658434",
+      "date": "2026-12-06",
+      "team_id": "6ae3ae28910b0403b224d7a6",
+      "member": "Fernando",
+      "member_out": null,
+      "member_in": "Lucas",
+      "status": "ausencia",
+      "custom_name": "Victor H. / Lucas",
+      "note": "Fernando faltou no plantão por estar passando mal"
     }
   ],
   "absences": [
@@ -483,6 +530,16 @@
       "start_date": "2026-11-17",
       "end_date": "2026-11-21",
       "note": "Férias do Welliton (Igor permaneceu trabalhando normal)"
+    },
+    {
+      "id": "abs-1796470500107",
+      "team_id": "6ae3ae28910b0403b224d7a9",
+      "member": "Eduardo",
+      "substitute_member": null,
+      "kind": "ausencia",
+      "start_date": "2026-12-05",
+      "end_date": "2026-12-05",
+      "note": "Faltou por dor no dente"
     }
   ],
   "weekOverrides": [],
