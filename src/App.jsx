@@ -9,6 +9,8 @@ import {
   LogIn,
   X,
   RefreshCw,
+  Save,
+  Undo2,
 } from "lucide-react";
 import PublicCalendarView from "./components/PublicCalendarView";
 import AdminView from "./components/AdminView";
@@ -34,91 +36,41 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState("");
   const [toast, setToast] = useState(null);
   const [syncStatus, setSyncStatus] = useState("idle"); // "idle" | "syncing" | "synced" | "error"
-  const isInitialMount = useRef(true);
-  const lastPublishedJson = useRef("");
+  const draftBaselineRef = useRef(null);
 
-  // 1. Live Polling for Public Viewers (every 15 seconds + on window focus)
-  // Fetches directly from GitHub Raw API (no cache), so changes appear instantaneously (< 2s) without waiting for GitHub Pages build!
+  // Sincronização de leitura para visitantes: consulta o GitHub diretamente a cada 10 segundos.
   useEffect(() => {
     let active = true;
 
     async function loadLatestFromCloud() {
       const published = await fetchPublishedEscalaData();
-      if (active && published) {
-        const localTs = getLocalUpdatedAt();
-        const remoteTs = Number(published.updated_at || 0);
-        // Never overwrite newer local Admin edits with an older remote JSON file!
-        if (localTs > 0 && remoteTs < localTs) {
-          return;
-        }
-        const incomingJson = JSON.stringify(published);
-        if (!isAdminLoggedIn()) {
-          setAppState((prev) => {
-            const currentJson = JSON.stringify(prev);
-            return currentJson !== incomingJson ? published : prev;
-          });
-        } else if (!lastPublishedJson.current) {
-          lastPublishedJson.current = incomingJson;
-        }
+      if (!active || !published) return;
+
+      if (!isAdminLoggedIn()) {
+        setAppState((prev) => {
+          const incomingJson = JSON.stringify(published);
+          const currentJson = JSON.stringify(prev);
+          return currentJson !== incomingJson ? published : prev;
+        });
       }
     }
 
     loadLatestFromCloud();
-    const timer = setInterval(() => {
-      if (!isAdminLoggedIn()) {
-        loadLatestFromCloud();
-      }
-    }, 15000);
+    const timer = window.setInterval(loadLatestFromCloud, 10000);
 
-    const onFocus = () => {
-      if (!isAdminLoggedIn()) loadLatestFromCloud();
-    };
+    const onFocus = () => loadLatestFromCloud();
     window.addEventListener("focus", onFocus);
 
     return () => {
       active = false;
-      clearInterval(timer);
+      window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
   }, []);
 
-  // 2. Automatic Instant Cloud Sync when Admin makes ANY change
+  // Mantém o rascunho seguro no navegador. A alteração só é publicada ao clicar em "Salvar alterações".
   useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      lastPublishedJson.current = JSON.stringify(appState);
-      return;
-    }
-
-    if (isAdmin) {
-      saveAppState(appState, true);
-    }
-
-    if (!isAdmin) return;
-
-    const currentJson = JSON.stringify(appState);
-    if (currentJson === lastPublishedJson.current) return;
-
-    const ghConfig = getGitHubSyncConfig();
-    if (!ghConfig.token) return;
-
-    setSyncStatus("syncing");
-    const debounce = setTimeout(async () => {
-      try {
-        const stateWithTs = {
-          ...appState,
-          updated_at: getLocalUpdatedAt() || Date.now(),
-        };
-        await publishStateToGitHub(stateWithTs, ghConfig);
-        lastPublishedJson.current = currentJson;
-        setSyncStatus("synced");
-      } catch (err) {
-        console.error("Auto-sync error:", err);
-        setSyncStatus("error");
-      }
-    }, 1200);
-
-    return () => clearTimeout(debounce);
+    if (isAdmin) saveAppState(appState, false);
   }, [appState, isAdmin]);
 
   function notify(message, type = "success") {
@@ -130,6 +82,7 @@ export default function App() {
 
   function handleAdminButtonClick() {
     if (isAdmin) {
+      draftBaselineRef.current = JSON.parse(JSON.stringify(appState));
       setRoute("admin");
     } else {
       setLoginEmail("");
@@ -143,14 +96,13 @@ export default function App() {
     const result = await verifyAdminLogin(loginEmail, loginPassword);
 
     if (result.valid) {
+      draftBaselineRef.current = JSON.parse(JSON.stringify(appState));
       setIsAdmin(true);
       setAdminLoggedIn(true);
       setShowLoginModal(false);
       setRoute("admin");
       if (result.autoConfiguredToken) {
-        notify(
-          "Acesso Admin liberado e Sincronização Automática em Tempo Real ativada!"
-        );
+        notify("Acesso Admin liberado e sincronização configurada!");
       } else {
         notify("Acesso Administrador liberado!");
       }
@@ -164,6 +116,52 @@ export default function App() {
     setAdminLoggedIn(false);
     setRoute("public");
     notify("Você saiu do modo Administrador.");
+  }
+
+  async function handleSaveChanges() {
+    if (!isAdmin) return;
+    const ghConfig = getGitHubSyncConfig();
+    if (!ghConfig.token) {
+      setRoute("admin");
+      notify("Configure o Token do GitHub na aba Senha do Admin.", "error");
+      return;
+    }
+
+    try {
+      setSyncStatus("syncing");
+      const stateWithTs = { ...appState, updated_at: Date.now() };
+      await publishStateToGitHub(stateWithTs, ghConfig);
+      saveAppState(stateWithTs, true);
+      setAppState(stateWithTs);
+      draftBaselineRef.current = JSON.parse(JSON.stringify(stateWithTs));
+      setSyncStatus("synced");
+      notify("Alterações salvas e sincronizadas para todos!");
+    } catch (err) {
+      console.error("Erro ao publicar alterações:", err);
+      setSyncStatus("error");
+      notify(err.message || "Não foi possível publicar as alterações.", "error");
+    }
+  }
+
+  async function handleUndoChanges() {
+    if (!isAdmin) return;
+
+    try {
+      setSyncStatus("syncing");
+      const published = await fetchPublishedEscalaData();
+      const previous = published || draftBaselineRef.current || loadAppState();
+      const cleanPrevious = JSON.parse(JSON.stringify(previous));
+      saveAppState(cleanPrevious, false);
+      setAppState(cleanPrevious);
+      draftBaselineRef.current = JSON.parse(JSON.stringify(cleanPrevious));
+      setSyncStatus("idle");
+      notify("Alterações não publicadas foram revertidas.");
+    } catch {
+      const previous = draftBaselineRef.current || loadAppState();
+      setAppState(JSON.parse(JSON.stringify(previous)));
+      setSyncStatus("idle");
+      notify("Rascunho revertido para a última versão disponível.");
+    }
   }
 
   function handleAddService(newService) {
@@ -227,24 +225,40 @@ export default function App() {
 
           {/* Right Action Pill */}
           <div className="flex items-center gap-2.5">
-            {isAdmin && (
+            {isAdmin && route === "admin" && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleUndoChanges}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-white border border-[#E5E4DF] text-[12px] font-semibold text-[#42474F] hover:bg-[#F4F3EE] transition"
+                  title="Reverter alterações não salvas"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Voltar alterações</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveChanges}
+                  disabled={syncStatus === "syncing"}
+                  className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#14181F] text-white text-[12px] font-semibold hover:bg-[#272D38] transition disabled:opacity-60"
+                >
+                  {syncStatus === "syncing" ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {syncStatus === "syncing"
+                      ? "Salvando..."
+                      : "Salvar alterações"}
+                  </span>
+                </button>
+              </>
+            )}
+            {isAdmin && route === "public" && (
               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/15 text-[#065F46] text-[11.5px] font-semibold">
-                {syncStatus === "syncing" ? (
-                  <>
-                    <RefreshCw className="w-3 h-3 animate-spin text-[#065F46]" />
-                    <span>Sincronizando...</span>
-                  </>
-                ) : syncStatus === "synced" ? (
-                  <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                    <span>Sincronizado Online ✓</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                    <span>Modo Admin Ativo</span>
-                  </>
-                )}
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                <span>Modo Admin Ativo</span>
               </span>
             )}
             {route === "public" ? (
@@ -258,7 +272,7 @@ export default function App() {
                 ) : (
                   <Lock className="w-3.5 h-3.5 text-[#42474F]" />
                 )}
-                <span>Administrar</span>
+                <span>{isAdmin ? "Administrar" : "Admin"}</span>
               </button>
             ) : (
               <button
@@ -295,7 +309,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Admin Login Modal (Identical to Base44 Welcome back / Login screen) */}
+      {/* Admin Login Modal */}
       {showLoginModal && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"

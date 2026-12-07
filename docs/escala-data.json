@@ -1,0 +1,491 @@
+{
+  "settings": {
+    "schedule_anchor": "2026-11-02",
+    "anchor_group": "A",
+    "rotation_start": "2026-11-01",
+    "mateus_name": "Mateus",
+    "mateus_folga_dates": [
+      "2026-11-01",
+      "2026-12-20"
+    ],
+    "color_trabalha": "#10B981",
+    "color_folga": "#EF4444",
+    "color_plantao_domingo": "#F97316",
+    "color_plantao_feriado": "#8B5CF6",
+    "color_troca": "#3b82f6",
+    "color_feriado": "#bababa",
+    "color_alteracao": "#3B82F6",
+    "color_ferias": "#efff14",
+    "rate_dia_normal": 0,
+    "rate_plantao_domingo": 150,
+    "rate_plantao_feriado": 180,
+    "rate_servico_bonus": 0
+  },
+  "teams": [
+    {
+      "id": "6ae3ae28910b0403b224d7a4",
+      "name": "Lucas / Felipe",
+      "kind": "campo",
+      "group": "A",
+      "order": 1,
+      "active": true,
+      "members": [
+        "Lucas",
+        "Felipe"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7a5",
+      "name": "Facão / Alison",
+      "kind": "campo",
+      "group": "A",
+      "order": 2,
+      "active": true,
+      "members": [
+        "Facão",
+        "Alison"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7a6",
+      "name": "Tilú / Fernando",
+      "kind": "campo",
+      "group": "A",
+      "order": 3,
+      "active": true,
+      "members": [
+        "Tilú",
+        "Fernando"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7a7",
+      "name": "Welliton / Igor",
+      "kind": "campo",
+      "group": "B",
+      "order": 4,
+      "active": true,
+      "members": [
+        "Welliton",
+        "Igor"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7a8",
+      "name": "Guto / Sasa",
+      "kind": "campo",
+      "group": "B",
+      "order": 5,
+      "active": true,
+      "members": [
+        "Guto",
+        "Sasa"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7a9",
+      "name": "Bigode / Eduardo",
+      "kind": "campo",
+      "group": "B",
+      "order": 6,
+      "active": true,
+      "members": [
+        "Bigode",
+        "Eduardo"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7aa",
+      "name": "Alex",
+      "kind": "atendimento",
+      "group": "A",
+      "order": 1,
+      "active": true,
+      "members": [
+        "Alex"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7ab",
+      "name": "João",
+      "kind": "atendimento",
+      "group": "A",
+      "order": 2,
+      "active": true,
+      "members": [
+        "João"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7ac",
+      "name": "Leandro",
+      "kind": "atendimento",
+      "group": "B",
+      "order": 3,
+      "active": true,
+      "members": [
+        "Leandro"
+      ]
+    },
+    {
+      "id": "6ae3ae28910b0403b224d7ad",
+      "name": "Victor",
+      "kind": "atendimento",
+      "group": "B",
+      "order": 4,
+      "active": true,
+      "members": [
+        "Victor"
+      ]
+    }
+  ],
+  "holidays": [
+    {
+      "id": "hol-2026-01-01",
+      "date": "2026-01-01",
+      "name": "Confraternização Universal",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-02-16",
+      "date": "2026-02-16",
+      "name": "Carnaval (segunda)",
+      "type": "facultativo"
+    },
+    {
+      "id": "hol-2026-02-17",
+      "date": "2026-02-17",
+      "name": "Carnaval (terça)",
+      "type": "facultativo"
+    },
+    {
+      "id": "hol-2026-04-03",
+      "date": "2026-04-03",
+      "name": "Sexta-feira Santa",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-04-21",
+      "date": "2026-04-21",
+      "name": "Tiradentes",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-05-01",
+      "date": "2026-05-01",
+      "name": "Dia do Trabalho",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-06-04",
+      "date": "2026-06-04",
+      "name": "Corpus Christi",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2026-07-09",
+      "date": "2026-07-09",
+      "name": "Revolução Constitucionalista (SP)",
+      "type": "estadual"
+    },
+    {
+      "id": "hol-2026-09-07",
+      "date": "2026-09-07",
+      "name": "Independência do Brasil",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-10-12",
+      "date": "2026-10-12",
+      "name": "Nossa Senhora Aparecida",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-11-02",
+      "date": "2026-11-02",
+      "name": "Finados",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-11-15",
+      "date": "2026-11-15",
+      "name": "Proclamação da República",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-11-20",
+      "date": "2026-11-20",
+      "name": "Dia da Consciência Negra",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-12-13",
+      "date": "2026-12-13",
+      "name": "Dia de Santa Luzia (Pinhal-SP)",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2026-12-25",
+      "date": "2026-12-25",
+      "name": "Natal",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2026-12-27",
+      "date": "2026-12-27",
+      "name": "Aniversário de Espírito Santo do Pinhal",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2027-01-01",
+      "date": "2027-01-01",
+      "name": "Confraternização Universal",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-02-08",
+      "date": "2027-02-08",
+      "name": "Carnaval (segunda)",
+      "type": "facultativo"
+    },
+    {
+      "id": "hol-2027-02-09",
+      "date": "2027-02-09",
+      "name": "Carnaval (terça)",
+      "type": "facultativo"
+    },
+    {
+      "id": "hol-2027-03-26",
+      "date": "2027-03-26",
+      "name": "Sexta-feira Santa",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-04-21",
+      "date": "2027-04-21",
+      "name": "Tiradentes",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-05-01",
+      "date": "2027-05-01",
+      "name": "Dia do Trabalho",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-05-27",
+      "date": "2027-05-27",
+      "name": "Corpus Christi",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2027-07-09",
+      "date": "2027-07-09",
+      "name": "Revolução Constitucionalista (SP)",
+      "type": "estadual"
+    },
+    {
+      "id": "hol-2027-09-07",
+      "date": "2027-09-07",
+      "name": "Independência do Brasil",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-10-12",
+      "date": "2027-10-12",
+      "name": "Nossa Senhora Aparecida",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-11-02",
+      "date": "2027-11-02",
+      "name": "Finados",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-11-15",
+      "date": "2027-11-15",
+      "name": "Proclamação da República",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-11-20",
+      "date": "2027-11-20",
+      "name": "Dia da Consciência Negra",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-12-13",
+      "date": "2027-12-13",
+      "name": "Dia de Santa Luzia (Pinhal-SP)",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2027-12-25",
+      "date": "2027-12-25",
+      "name": "Natal",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2027-12-27",
+      "date": "2027-12-27",
+      "name": "Aniversário de Espírito Santo do Pinhal",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2028-01-01",
+      "date": "2028-01-01",
+      "name": "Confraternização Universal",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-02-28",
+      "date": "2028-02-28",
+      "name": "Carnaval (segunda)",
+      "type": "facultativo"
+    },
+    {
+      "id": "hol-2028-02-29",
+      "date": "2028-02-29",
+      "name": "Carnaval (terça)",
+      "type": "facultativo"
+    },
+    {
+      "id": "hol-2028-04-14",
+      "date": "2028-04-14",
+      "name": "Sexta-feira Santa",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-04-21",
+      "date": "2028-04-21",
+      "name": "Tiradentes",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-05-01",
+      "date": "2028-05-01",
+      "name": "Dia do Trabalho",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-06-15",
+      "date": "2028-06-15",
+      "name": "Corpus Christi",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2028-07-09",
+      "date": "2028-07-09",
+      "name": "Revolução Constitucionalista (SP)",
+      "type": "estadual"
+    },
+    {
+      "id": "hol-2028-09-07",
+      "date": "2028-09-07",
+      "name": "Independência do Brasil",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-10-12",
+      "date": "2028-10-12",
+      "name": "Nossa Senhora Aparecida",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-11-02",
+      "date": "2028-11-02",
+      "name": "Finados",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-11-15",
+      "date": "2028-11-15",
+      "name": "Proclamação da República",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-11-20",
+      "date": "2028-11-20",
+      "name": "Dia da Consciência Negra",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-12-13",
+      "date": "2028-12-13",
+      "name": "Dia de Santa Luzia (Pinhal-SP)",
+      "type": "municipal"
+    },
+    {
+      "id": "hol-2028-12-25",
+      "date": "2028-12-25",
+      "name": "Natal",
+      "type": "nacional"
+    },
+    {
+      "id": "hol-2028-12-27",
+      "date": "2028-12-27",
+      "name": "Aniversário de Espírito Santo do Pinhal",
+      "type": "municipal"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "ovr-nov-20-facao",
+      "date": "2026-11-20",
+      "team_id": "6ae3ae28910b0403b224d7a5",
+      "status": "troca",
+      "custom_name": "Lucas / Alison",
+      "member": "Facão",
+      "member_out": "Facão",
+      "member_in": "Lucas",
+      "note": "Facão trocou com o Lucas"
+    },
+    {
+      "id": "ovr-nov-22-facao",
+      "date": "2026-11-22",
+      "team_id": "6ae3ae28910b0403b224d7a5",
+      "status": "troca",
+      "custom_name": "Lucas / Alison",
+      "member": "Facão",
+      "member_out": "Facão",
+      "member_in": "Lucas",
+      "note": "Facão trocou com o Lucas"
+    },
+    {
+      "id": "ovr-nov-21-welliton-tilu",
+      "date": "2026-11-21",
+      "team_id": "6ae3ae28910b0403b224d7a7",
+      "member": "Welliton",
+      "member_in": "Tilú",
+      "status": "ferias",
+      "custom_name": "Igor / Tilú",
+      "note": "Tilú veio trabalhar a pedido do Guto (seria sua folga) para fazer dupla com o Igor"
+    }
+  ],
+  "absences": [
+    {
+      "id": "abs-nov-01-welliton",
+      "team_id": "6ae3ae28910b0403b224d7a7",
+      "member": null,
+      "substitute_member": null,
+      "kind": "ausencia",
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-01",
+      "note": "Ausência no plantão de domingo"
+    },
+    {
+      "id": "abs-nov-17-21-welliton",
+      "team_id": "6ae3ae28910b0403b224d7a7",
+      "member": "Welliton",
+      "substitute_member": null,
+      "kind": "ferias",
+      "start_date": "2026-11-17",
+      "end_date": "2026-11-21",
+      "note": "Férias do Welliton (Igor permaneceu trabalhando normal)"
+    }
+  ],
+  "weekOverrides": [],
+  "dutyOverrides": [],
+  "services": []
+}
