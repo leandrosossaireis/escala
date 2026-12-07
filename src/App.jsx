@@ -27,6 +27,12 @@ import {
   publishStateToGitHub,
 } from "./lib/store";
 
+function serializePayload(state) {
+  if (!state) return "";
+  const { updated_at, ...rest } = state;
+  return JSON.stringify(rest);
+}
+
 export default function App() {
   const [appState, setAppState] = useState(() => loadAppState());
   const [route, setRoute] = useState("public"); // "public" | "admin"
@@ -36,43 +42,99 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState("");
   const [toast, setToast] = useState(null);
   const [syncStatus, setSyncStatus] = useState("idle"); // "idle" | "syncing" | "synced" | "error"
-  const draftBaselineRef = useRef(null);
+  const [refreshingCloud, setRefreshingCloud] = useState(false);
+  const draftBaselineRef = useRef(loadAppState());
+  const appStateRef = useRef(appState);
+  appStateRef.current = appState;
 
-  // Sincronização de leitura para visitantes: consulta o GitHub diretamente a cada 10 segundos.
+  const hasUnsavedChanges =
+    isAdmin &&
+    serializePayload(appState) !== serializePayload(draftBaselineRef.current);
+
+  async function syncFromCloud({ preferInstant = false, manual = false } = {}) {
+    if (manual) setRefreshingCloud(true);
+    try {
+      const published = await fetchPublishedEscalaData({ preferInstant });
+      if (!published) {
+        if (manual) {
+          notify("Não foi possível verificar atualizações agora.", "error");
+        }
+        return;
+      }
+
+      const current = appStateRef.current;
+      const hasLocalDraft =
+        isAdminLoggedIn() &&
+        serializePayload(current) !== serializePayload(draftBaselineRef.current);
+
+      // Não sobrescreve rascunho ativo que o Admin está editando antes de clicar em Salvar.
+      if (hasLocalDraft) {
+        if (manual) {
+          notify(
+            "Você possui alterações locais não salvas. Salve ou reverta antes de atualizar.",
+            "error"
+          );
+        }
+        return;
+      }
+
+      const remoteTs = Number(published.updated_at || 0);
+      const currentTs = Number(current?.updated_at || getLocalUpdatedAt() || 0);
+
+      // Evita regredir para um cache antigo de CDN caso o aparelho já tenha versão mais nova.
+      if (currentTs > 0 && remoteTs > 0 && remoteTs < currentTs) {
+        if (manual) notify("Sua escala já está na versão mais recente!");
+        return;
+      }
+
+      const changed =
+        serializePayload(published) !== serializePayload(current) ||
+        remoteTs > currentTs;
+
+      if (changed) {
+        saveAppState(published, false);
+        draftBaselineRef.current = JSON.parse(JSON.stringify(published));
+        setAppState(published);
+        if (manual) notify("Escala atualizada com sucesso!");
+      } else if (manual) {
+        notify("Sua escala já está na versão mais recente!");
+      }
+    } finally {
+      if (manual) setRefreshingCloud(false);
+    }
+  }
+
+  // Sincronização automática para mobile e outros dispositivos (abertura, retorno ao app, reconexão e polling).
   useEffect(() => {
     let active = true;
 
-    async function loadLatestFromCloud() {
-      const published = await fetchPublishedEscalaData();
-      if (!active || !published) return;
-
-      if (!isAdminLoggedIn()) {
-        setAppState((prev) => {
-          const incomingJson = JSON.stringify(published);
-          const currentJson = JSON.stringify(prev);
-          return currentJson !== incomingJson ? published : prev;
-        });
-      }
-    }
-
-    loadLatestFromCloud();
-    const timer = window.setInterval(loadLatestFromCloud, 5000);
-
-    const onFocus = () => {
-      if (!document.hidden) loadLatestFromCloud();
-    };
-    const onVisibilityChange = () => {
-      if (!document.hidden) loadLatestFromCloud();
+    const runSync = (preferInstant = false) => {
+      if (!active) return;
+      syncFromCloud({ preferInstant });
     };
 
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    runSync(true);
+
+    const timer = window.setInterval(() => {
+      if (!document.hidden) runSync(false);
+    }, 15000);
+
+    const onWake = () => {
+      if (!document.hidden) runSync(true);
+    };
+
+    window.addEventListener("focus", onWake);
+    window.addEventListener("pageshow", onWake);
+    window.addEventListener("online", onWake);
+    document.addEventListener("visibilitychange", onWake);
 
     return () => {
       active = false;
       window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onWake);
+      window.removeEventListener("pageshow", onWake);
+      window.removeEventListener("online", onWake);
+      document.removeEventListener("visibilitychange", onWake);
     };
   }, []);
 
@@ -90,7 +152,9 @@ export default function App() {
 
   function handleAdminButtonClick() {
     if (isAdmin) {
-      draftBaselineRef.current = JSON.parse(JSON.stringify(appState));
+      if (!draftBaselineRef.current) {
+        draftBaselineRef.current = JSON.parse(JSON.stringify(appState));
+      }
       setRoute("admin");
     } else {
       setLoginEmail("");
@@ -143,7 +207,7 @@ export default function App() {
       setAppState(stateWithTs);
       draftBaselineRef.current = JSON.parse(JSON.stringify(stateWithTs));
       setSyncStatus("synced");
-      notify("Alterações salvas e sincronizadas para todos!");
+      notify("Alterações salvas e sincronizadas para todos os celulares!");
     } catch (err) {
       console.error("Erro ao publicar alterações:", err);
       setSyncStatus("error");
@@ -156,7 +220,7 @@ export default function App() {
 
     try {
       setSyncStatus("syncing");
-      const published = await fetchPublishedEscalaData();
+      const published = await fetchPublishedEscalaData({ preferInstant: true });
       const previous = published || draftBaselineRef.current || loadAppState();
       const cleanPrevious = JSON.parse(JSON.stringify(previous));
       saveAppState(cleanPrevious, false);
@@ -192,7 +256,7 @@ export default function App() {
       ...prev,
       services: (prev.services || []).filter((s) => s.id !== serviceId),
     }));
-    notify("Serviço removido.");
+    notify('Serviço removido. Clique em "Salvar alterações" para sincronizar.');
   }
 
   function handleResetAll() {
@@ -204,7 +268,7 @@ export default function App() {
     ) {
       const fresh = resetAppState();
       setAppState(fresh);
-      notify("Dados restaurados para o padrão original!");
+      notify('Dados restaurados! Clique em "Salvar alterações" para publicar.');
     }
   }
 
@@ -232,8 +296,26 @@ export default function App() {
           </div>
 
           {/* Right Action Pill */}
-          <div className="flex items-center gap-2.5">
-            {isAdmin && route === "admin" && (
+          <div className="flex items-center gap-2">
+            {route === "public" && !hasUnsavedChanges && (
+              <button
+                type="button"
+                onClick={() =>
+                  syncFromCloud({ preferInstant: true, manual: true })
+                }
+                disabled={refreshingCloud}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-[#E5E4DF] text-[#42474F] hover:bg-[#F4F3EE] transition shadow-[0_1px_2px_rgba(20,24,31,0.03)] disabled:opacity-60"
+                title="Atualizar escala agora"
+                aria-label="Atualizar escala agora"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    refreshingCloud ? "animate-spin" : ""
+                  }`}
+                />
+              </button>
+            )}
+            {isAdmin && (route === "admin" || hasUnsavedChanges) && (
               <>
                 <button
                   type="button"
@@ -248,7 +330,11 @@ export default function App() {
                   type="button"
                   onClick={handleSaveChanges}
                   disabled={syncStatus === "syncing"}
-                  className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#14181F] text-white text-[12px] font-semibold hover:bg-[#272D38] transition disabled:opacity-60"
+                  className={`inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full text-white text-[12px] font-semibold transition disabled:opacity-60 ${
+                    hasUnsavedChanges
+                      ? "bg-[#059669] hover:bg-[#047857] shadow-sm"
+                      : "bg-[#14181F] hover:bg-[#272D38]"
+                  }`}
                 >
                   {syncStatus === "syncing" ? (
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -260,10 +346,13 @@ export default function App() {
                       ? "Salvando..."
                       : "Salvar alterações"}
                   </span>
+                  {hasUnsavedChanges && syncStatus !== "syncing" && (
+                    <span className="w-2 h-2 rounded-full bg-[#A7F3D0] animate-pulse" />
+                  )}
                 </button>
               </>
             )}
-            {isAdmin && route === "public" && (
+            {isAdmin && route === "public" && !hasUnsavedChanges && (
               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/15 text-[#065F46] text-[11.5px] font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
                 <span>Modo Admin Ativo</span>

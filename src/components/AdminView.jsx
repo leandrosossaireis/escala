@@ -4716,10 +4716,10 @@ export default function AdminView({
             </h2>
             <p className="text-[13px] text-[#6B7280] mb-4">
               Qualquer pessoa que abrir o link do site verá apenas o modo de{" "}
-              <strong>Consulta Livre (Somente Leitura)</strong>. Todas as
-              alterações que você fizer logado como Admin são{" "}
-              <strong>sincronizadas automaticamente em tempo real</strong> para
-              todos.
+              <strong>Consulta Livre (Somente Leitura)</strong>. Após fazer
+              ajustes como Admin, clique em{" "}
+              <strong>&ldquo;Salvar alterações&rdquo;</strong> no topo da página
+              para publicar instantaneamente nos celulares de toda a equipe.
             </p>
             <form onSubmit={handleSaveCredentials} className="space-y-3">
               <div>

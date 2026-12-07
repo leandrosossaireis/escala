@@ -175,41 +175,109 @@ export function saveAppState(state, markAsAdminEdit = false) {
   }
 }
 
-export async function fetchPublishedEscalaData() {
-  const cacheBust = Date.now();
-  const rawUrls = [
-    `https://raw.githubusercontent.com/leandrosossaireis/escala/main/public/escala-data.json?t=${cacheBust}`,
-    `https://api.github.com/repos/leandrosossaireis/escala/contents/public/escala-data.json?ref=main&t=${cacheBust}`,
-    `./escala-data.json?t=${cacheBust}`,
+function decodeBase64Utf8(base64Str) {
+  const clean = String(base64Str || "").replace(/\s+/g, "");
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  if (typeof TextDecoder !== "undefined") {
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  return decodeURIComponent(escape(binary));
+}
+
+function encodeUtf8Base64(text) {
+  const utf8Bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < utf8Bytes.length; i++) {
+    binary += String.fromCharCode(utf8Bytes[i]);
+  }
+  return btoa(binary);
+}
+
+let apiRateLimitedUntil = 0;
+let lastInstantApiCheckAt = 0;
+
+export async function fetchPublishedEscalaData({ preferInstant = false } = {}) {
+  const cfg = getGitHubSyncConfig();
+  const owner = cfg.owner || "leandrosossaireis";
+  const repo = cfg.repo || "escala";
+  const branch = cfg.branch || "main";
+  const now = Date.now();
+  const cacheBust = now;
+
+  // IMPORTANTE: Nunca enviar cabeçalhos customizados como "Cache-Control" em fetch cross-origin!
+  // Cabeçalhos não-safelisted disparam preflight OPTIONS bloqueado por CORS no raw.githubusercontent.com
+  // e api.github.com nos navegadores mobile (Safari iOS / Chrome Android).
+  const candidates = [
+    {
+      kind: "pages",
+      url: `./escala-data.json?t=${cacheBust}`,
+    },
+    {
+      kind: "raw",
+      url: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/public/escala-data.json?t=${cacheBust}`,
+    },
+    {
+      kind: "raw_docs",
+      url: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/docs/escala-data.json?t=${cacheBust}`,
+    },
   ];
 
-  for (const url of rawUrls) {
+  // A API do GitHub tem 0s de cache de CDN (atualização instantânea < 1s), mas possui limite
+  // de 60 req/hora por IP sem token. Usamos apenas na abertura/foco/atualização manual com cooldown.
+  const canUseApi =
+    now >= apiRateLimitedUntil &&
+    (preferInstant
+      ? now - lastInstantApiCheckAt >= 8000
+      : now - lastInstantApiCheckAt >= 60000);
+
+  if (canUseApi) {
+    lastInstantApiCheckAt = now;
+    candidates.unshift({
+      kind: "api",
+      url: `https://api.github.com/repos/${owner}/${repo}/contents/public/escala-data.json?ref=${branch}&t=${cacheBust}`,
+    });
+  }
+
+  const fetchCandidate = async (item) => {
     try {
-      const isApi = url.includes("api.github.com");
-      const res = await fetch(url, {
-        cache: "no-store",
-        headers: isApi
-          ? { Accept: "application/vnd.github.raw+json", "Cache-Control": "no-cache" }
-          : { "Cache-Control": "no-cache" },
-      });
-      if (!res.ok) continue;
+      const res = await fetch(item.url, { cache: "no-store" });
+      if (item.kind === "api" && (res.status === 403 || res.status === 429)) {
+        const resetHeader = Number(res.headers.get("x-ratelimit-reset") || "0");
+        apiRateLimitedUntil =
+          resetHeader > 0 ? resetHeader * 1000 : Date.now() + 10 * 60 * 1000;
+        return null;
+      }
+      if (!res.ok) return null;
 
       let data = await res.json();
 
-      // O endpoint da API pode retornar o arquivo codificado/base64 em vez do JSON direto.
-      if (isApi && data?.content) {
-        const cleanBase64 = String(data.content).replace(/\n/g, "");
-        data = JSON.parse(atob(cleanBase64));
+      if (item.kind === "api" && data?.content) {
+        data = JSON.parse(decodeBase64Utf8(data.content));
       }
 
-      if (data && data.teams && data.settings) {
+      if (data && Array.isArray(data.teams) && data.settings) {
         return normalizeState(data);
       }
     } catch {
-      // tenta a próxima fonte
+      // ignora falha individual de rede/CORS e aguarda as demais fontes
     }
-  }
-  return null;
+    return null;
+  };
+
+  const results = await Promise.all(candidates.map(fetchCandidate));
+  const validStates = results.filter(Boolean);
+  if (validStates.length === 0) return null;
+
+  // Escolhe sempre o estado com o maior timestamp `updated_at` para que um cache antigo
+  // de CDN (ex.: Fastly 5 min) nunca sobrescreva o dado mais recente.
+  validStates.sort(
+    (a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0)
+  );
+  return validStates[0];
 }
 
 export function getInitialState() {
@@ -383,57 +451,148 @@ export async function publishStateToGitHub(appState, config) {
     );
   }
 
-  const path = "public/escala-data.json";
-  const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-
-  // 1. Get current file SHA if it exists
-  let sha = undefined;
-  const getRes = await fetch(`${apiUrl}?ref=${branch}&t=${Date.now()}`, {
-    cache: "no-store",
-    headers: {
-      Authorization: `Bearer ${activeToken}`,
-      Accept: "application/vnd.github+json",
-    },
-  });
-
-  if (getRes.ok) {
-    const existing = await getRes.json();
-    sha = existing.sha;
-  }
-
-  // 2. Encode JSON in UTF-8 Base64
   const jsonString = JSON.stringify(appState, null, 2);
-  const utf8Bytes = new TextEncoder().encode(jsonString);
-  let binary = "";
-  for (let i = 0; i < utf8Bytes.length; i++) {
-    binary += String.fromCharCode(utf8Bytes[i]);
-  }
-  const base64Content = btoa(binary);
+  const commitMessage = `chore: atualização automática da escala (${new Date().toLocaleString(
+    "pt-BR"
+  )})`;
+  const authHeaders = {
+    Authorization: `Bearer ${activeToken}`,
+    Accept: "application/vnd.github+json",
+    "Content-Type": "application/json",
+  };
+  const baseRepoUrl = `https://api.github.com/repos/${owner}/${repo}`;
 
-  // 3. Commit updated public/escala-data.json to GitHub
-  const putRes = await fetch(apiUrl, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${activeToken}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      message: `chore: atualização automática da escala (${new Date().toLocaleString(
-        "pt-BR"
-      )})`,
-      content: base64Content,
-      branch: branch,
-      ...(sha ? { sha } : {}),
-    }),
-  });
-
-  if (!putRes.ok) {
-    const errBody = await putRes.json().catch(() => ({}));
-    throw new Error(
-      errBody.message || `Erro HTTP ${putRes.status} ao sincronizar.`
+  // 1. Tenta publicar `public/escala-data.json` e `docs/escala-data.json` juntos em um único commit atômico
+  // Assim tanto a leitura via GitHub Raw/API quanto o próprio GitHub Pages (./escala-data.json) ficam atualizados.
+  try {
+    const refRes = await fetch(
+      `${baseRepoUrl}/git/ref/heads/${branch}?t=${Date.now()}`,
+      {
+        cache: "no-store",
+        headers: {
+          Authorization: `Bearer ${activeToken}`,
+          Accept: "application/vnd.github+json",
+        },
+      }
     );
+
+    if (refRes.ok) {
+      const refData = await refRes.json();
+      const latestCommitSha = refData?.object?.sha;
+
+      const commitInfoRes = await fetch(
+        `${baseRepoUrl}/git/commits/${latestCommitSha}`,
+        {
+          cache: "no-store",
+          headers: {
+            Authorization: `Bearer ${activeToken}`,
+            Accept: "application/vnd.github+json",
+          },
+        }
+      );
+
+      if (commitInfoRes.ok) {
+        const commitInfo = await commitInfoRes.json();
+        const baseTreeSha = commitInfo.tree.sha;
+
+        const treeRes = await fetch(`${baseRepoUrl}/git/trees`, {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({
+            base_tree: baseTreeSha,
+            tree: [
+              {
+                path: "public/escala-data.json",
+                mode: "100644",
+                type: "blob",
+                content: jsonString,
+              },
+              {
+                path: "docs/escala-data.json",
+                mode: "100644",
+                type: "blob",
+                content: jsonString,
+              },
+            ],
+          }),
+        });
+
+        if (treeRes.ok) {
+          const newTree = await treeRes.json();
+          const newCommitRes = await fetch(`${baseRepoUrl}/git/commits`, {
+            method: "POST",
+            headers: authHeaders,
+            body: JSON.stringify({
+              message: commitMessage,
+              tree: newTree.sha,
+              parents: [latestCommitSha],
+            }),
+          });
+
+          if (newCommitRes.ok) {
+            const newCommit = await newCommitRes.json();
+            const updateRefRes = await fetch(
+              `${baseRepoUrl}/git/refs/heads/${branch}`,
+              {
+                method: "PATCH",
+                headers: authHeaders,
+                body: JSON.stringify({ sha: newCommit.sha, force: false }),
+              }
+            );
+
+            if (updateRefRes.ok) {
+              return await updateRefRes.json();
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // fallback para Contents API abaixo
   }
 
-  return await putRes.json();
+  // 2. Fallback via Contents API (atualiza public/escala-data.json e docs/escala-data.json sequencialmente)
+  const base64Content = encodeUtf8Base64(jsonString);
+  const paths = ["public/escala-data.json", "docs/escala-data.json"];
+  let lastResult = null;
+
+  for (const path of paths) {
+    const apiUrl = `${baseRepoUrl}/contents/${path}`;
+    let sha = undefined;
+
+    const getRes = await fetch(`${apiUrl}?ref=${branch}&t=${Date.now()}`, {
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${activeToken}`,
+        Accept: "application/vnd.github+json",
+      },
+    });
+
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      sha = existing.sha;
+    }
+
+    const putRes = await fetch(apiUrl, {
+      method: "PUT",
+      headers: authHeaders,
+      body: JSON.stringify({
+        message: commitMessage,
+        content: base64Content,
+        branch: branch,
+        ...(sha ? { sha } : {}),
+      }),
+    });
+
+    if (!putRes.ok) {
+      const errBody = await putRes.json().catch(() => ({}));
+      throw new Error(
+        errBody.message || `Erro HTTP ${putRes.status} ao sincronizar (${path}).`
+      );
+    }
+
+    lastResult = await putRes.json();
+  }
+
+  return lastResult;
 }
