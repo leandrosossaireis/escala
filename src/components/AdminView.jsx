@@ -1553,6 +1553,11 @@ export default function AdminView({
             <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:center;">FOLGAS</th>
             <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:left;">HISTÓRICO E DESCRIÇÕES (FÉRIAS, TROCAS, ADICIONAIS E OBS.)</th>
             <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:right;">TOTAL TRABALHADO</th>
+            {showFinancialInReport && (
+              <th className="py-2.5 px-2.5 text-right">
+                Adicional / Total (R$)
+              </th>
+            )}
           </tr>
           ${rowsHtml}
           ${employeeTotalsRowHtml}
@@ -1655,7 +1660,15 @@ export default function AdminView({
           }; background:${emp.diasAdicionais > 0 ? "#EFF6FF" : "#FFFFFF"};">
             ${emp.diasAdicionais > 0 ? `+${emp.diasAdicionais}` : "0"}
           </td>
-          <td style="padding:10px 8px; border-bottom:1px solid #EBEBE6; vertical-align:top; font-size:11.5px; width:440px;">
+          <td style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:center; vertical-align:top; font-weight:bold; color:${
+            emp.feriasAusencias > 0 ? "#854D0E" : "#A3A8B1"
+          }; background:${emp.feriasAusencias > 0 ? "#FEFCE8" : "#FFFFFF"};">
+            ${emp.feriasAusencias > 0 ? `${emp.feriasAusencias}d` : "0"}
+          </td>
+          <td style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:center; vertical-align:top; color:#6B7280;">
+            ${emp.folgas}
+          </td>
+          <td style="padding:10px 8px; border-bottom:1px solid #EBEBE6; vertical-align:top; font-size:11.5px; width:420px;">
             ${occHtml}
           </td>
           <td style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:right; vertical-align:top; font-weight:bold; color:#065F46; background:#ECFDF5;">
@@ -1725,12 +1738,14 @@ export default function AdminView({
             </td>
           </tr>
           <tr style="background:#F3F2ED; color:#8A8F98; font-size:10.5px; font-weight:bold; text-transform:uppercase;">
-            <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:left;">FUNCIONÁRIO</th>
-            <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:center;">PLANTÃO DOMINGO</th>
-            <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:center;">PLANTÃO FERIADO</th>
-            <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:center;">DIA ADICIONAL</th>
-            <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:left;">DATAS E DESCRIÇÕES DOS PLANTÕES / TROCAS</th>
-            <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:right;">TOTAL DE PLANTÕES</th>
+            <th class="py-2.5 px-3">Funcionário</th>
+            <th class="py-2.5 px-3 text-center">Plantão Domingo</th>
+            <th class="py-2.5 px-3 text-center">Plantão Feriado</th>
+            <th class="py-2.5 px-3 text-center">Dia Adicional</th>
+            <th class="py-2.5 px-3">
+              Datas e Descrições dos Plantões / Feriados / Trocas
+            </th>
+            <th class="py-2.5 px-3 text-right">Total de Plantões</th>
           </tr>
           ${empRowsHtml}
           <tr><td colspan="6" style="padding:14px;"></td></tr>
@@ -1792,7 +1807,7 @@ export default function AdminView({
         return `<tr>
           <td style="padding:10px 8px; border-bottom:1px solid #EBEBE6; font-weight:bold; color:#14181F; vertical-align:top;">
             Semana ${idx + 1}<br/>
-            <span style="font-family:Consolas,monospace; font-size:11.5px; color:#6B7280;">
+            <span style="font-family:Consolas,monospace; font-size:11.5px; color:#6B7280; font-weight:normal;">
               ${escapeHtml(formatShortDate(w.weekMonday))} a ${escapeHtml(
           formatShortDate(w.weekSaturday)
         )}
@@ -1842,9 +1857,13 @@ export default function AdminView({
                 <b style="font-family:Consolas,monospace; color:#14181F;">${escapeHtml(
                   wd.weekLabel
                 )}:</b>
-                <span style="font-weight:bold; color:${
-                  wd.isSegSex ? "#065F46" : "#1D4ED8"
-                };"> ${escapeHtml(wd.regime)}</span>
+                <span
+                  style="font-weight:bold; color:${
+                    wd.isSegSex ? "#065F46" : "#1D4ED8"
+                  }"
+                >
+                  ${escapeHtml(wd.regime)}
+                </span>
                 <span style="color:#6B7280;"> (${wd.workedInWeek}d trab.)</span>
               </div>`
           )
@@ -1911,9 +1930,9 @@ export default function AdminView({
             </td>
           </tr>
           <tr style="background:#F3F2ED; color:#8A8F98; font-size:10.5px; font-weight:bold; text-transform:uppercase;">
-            <th style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:left;">SEMANA</th>
-            <th colspan="3" style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:left;">TURNO SEGUNDA A SEXTA (FOLGA SÁBADO E DOMINGO)</th>
-            <th colspan="3" style="padding:10px 8px; border-bottom:1px solid #EBEBE6; text-align:left;">TURNO TERÇA A SÁBADO (FOLGA DOMINGO E SEGUNDA)</th>
+            <th class="py-2.5 px-3">Semana</th>
+            <th class="py-2.5 px-3 text-center">Turno Segundas a Sexta</th>
+            <th class="py-2.5 px-3 text-center">Turno Terças a Sábados</th>
           </tr>
           ${weeksRowsHtml.replace(
             /<td style="padding:10px 8px; border-bottom:1px solid #EBEBE6; background:#ECFDF5;/g,
@@ -1971,10 +1990,18 @@ export default function AdminView({
       );
     }
 
-    const rNorm = Number(appState.settings.rate_dia_normal ?? 0);
-    const rDom = Number(appState.settings.rate_plantao_domingo ?? 150);
-    const rFer = Number(appState.settings.rate_plantao_feriado ?? 180);
-    const rAdd = Number(appState.settings.rate_dia_adicional ?? 150);
+    const rNorm = Number(
+      appState.settings.rate_dia_normal ?? 0
+    );
+    const rDom = Number(
+      appState.settings.rate_plantao_domingo ?? 150
+    );
+    const rFer = Number(
+      appState.settings.rate_plantao_feriado ?? 180
+    );
+    const rAdd = Number(
+      appState.settings.rate_dia_adicional ?? 150
+    );
 
     for (const emp of filteredEmployeeReport) {
       const totalFin =
@@ -2319,7 +2346,7 @@ export default function AdminView({
 
           {/* Card 4: Folga do Mateus */}
           <div className="bg-white border border-[#EBEBE6] rounded-[18px] p-5 shadow-[0_1px_2px_rgba(20,24,31,0.04)]">
-            <h2 className="font-heading text-[17px] font-bold text-[#14181F]">
+            <h2 className="font-heading text-[17px] font-bold text-[#14181F] mb-1">
               Folga do {mateusName}
             </h2>
             <p className="text-[13px] text-[#6B7280] mt-0.5 mb-4">
@@ -2660,7 +2687,7 @@ export default function AdminView({
                 <p className="text-[12.5px] text-[#6B7280] mb-4">
                   Gera automaticamente os feriados nacionais, móveis, estadual
                   (9 de Julho - SP) e municipais de{" "}
-                  <strong>Espírito Santo do Pinhal-SP</strong> (13/12 Santa
+                  <strong>Espírito Santo do Pinhal</strong> (13/12 Santa
                   Luzia e 27/12 Aniversário da Cidade) para o ano escolhido.
                 </p>
               </div>
@@ -3008,9 +3035,10 @@ export default function AdminView({
                     : "Ajuste pontual de um dia (Equipe ou 1 Pessoa da Dupla)"}
                 </h2>
                 <p className="text-[12.5px] text-[#6B7280]">
-                  Você pode aplicar o ajuste na dupla toda ou escolher somente 1
-                  funcionário da dupla (o outro integrante continua trabalhando
-                  normalmente).
+                  Exemplo: Se o <strong>Welliton</strong> sair de férias e você
+                  selecionar <em>&quot;Somente Welliton&quot;</em>, o{" "}
+                  <strong>Igor</strong> continua contando os dias trabalhados
+                  normalmente.
                 </p>
               </div>
               {pointOverrideForm.id && (
@@ -3167,10 +3195,7 @@ export default function AdminView({
                   type="text"
                   value={pointOverrideForm.note}
                   onChange={(e) =>
-                    setPointOverrideForm({
-                      ...pointOverrideForm,
-                      note: e.target.value,
-                    })
+                    setPointOverrideForm({ ...pointOverrideForm, note: e.target.value })
                   }
                   placeholder="Ex: Veio a pedido do Guto"
                   className="w-full h-10 px-2.5 rounded-xl border border-[#E5E4DF] bg-white text-[13px]"
@@ -3197,15 +3222,18 @@ export default function AdminView({
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-semibold tabular-nums">
+                      <span className="font-mono font-semibold text-[#14181F] tabular-nums">
                         {formatShortDate(ovr.date)}
                       </span>
                       <span className="font-semibold text-[#14181F]">
                         {t?.name || "Equipe"}
                       </span>
                       {indivMember ? (
-                        <span className="px-2 py-0.5 rounded-full bg-[#14181F] text-white text-[11px] font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#14181F] text-white text-[11px] font-semibold">
                           Somente {indivMember}
+                          {remainingWorking.length > 0
+                            ? ` (${remainingWorking.join("/")} trabalha normal)`
+                            : ""}
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-[#EBEBE6] text-[#42474F] text-[11px] font-medium">
@@ -3214,10 +3242,10 @@ export default function AdminView({
                       )}
                       {ovr.member_in && (
                         <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#065F46] text-[11px] font-semibold">
-                          Coberto por {ovr.member_in}
+                          Substituto: {ovr.member_in}
                         </span>
                       )}
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F3F2ED] text-[11.5px] font-medium">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#F3F2ED] text-[#42474F] text-[11px] font-medium">
                         {STATUS_META[ovr.status]?.label || ovr.status}
                       </span>
                       {ovr.custom_name && (
@@ -3606,7 +3634,7 @@ export default function AdminView({
               </div>
               <button
                 type="submit"
-                className="h-10 px-5 rounded-full bg-[#14181F] text-white text-[13px] font-semibold hover:bg-[#272D38]"
+                className="h-10 px-5 rounded-full bg-[#14181F] text-white text-[13px] font-semibold hover:bg-[#272D38] transition"
               >
                 + Lançar
               </button>
@@ -3796,7 +3824,7 @@ export default function AdminView({
               <div className="bg-white border border-[#EBEBE6] rounded-[20px] p-5 shadow-[0_1px_2px_rgba(20,24,31,0.04)] no-print">
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-[#EBEBE6]">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#065F46] text-[10.5px] font-bold uppercase tracking-wider mb-1.5">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#065F46] text-[10px] font-bold uppercase tracking-wider mb-1.5">
                       <span>CENTRAL DE RELATÓRIOS · RH & GESTÃO</span>
                     </div>
                     <h2 className="font-heading text-[22px] font-bold text-[#14181F]">
@@ -4227,7 +4255,7 @@ export default function AdminView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="border-b border-[#EBEBE6] bg-[#F3F2ED] text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#8A8F98]">
+                  <tr className="border-b border-[#EBEBE6] bg-[#F3F2ED] text-[10px] font-bold uppercase tracking-[0.16em] text-[#8A8F98]">
                     <th className="py-3 px-3.5 w-[210px]">Semana</th>
                     <th className="py-3 px-3.5">
                       Turno Segunda a Sexta (Folga Sábado e Domingo)
@@ -4405,351 +4433,6 @@ export default function AdminView({
               </div>
             </div>
             )}
-          </div>
-              )}
-
-              {/* Card 2: 2ª SEÇÃO — Relatório Individual por Funcionário / Equipe */}
-              {(reportSubView === "funcionarios" ||
-                reportSubView === "todos") && (
-                <div className="bg-white border border-[#EBEBE6] rounded-[18px] p-4 sm:p-5 shadow-[0_1px_2px_rgba(20,24,31,0.04)]">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 mb-4 border-b border-[#EBEBE6]">
-                    <div>
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#065F46] text-[10px] font-bold uppercase tracking-wider mb-1">
-                        <span>PARTE 2 · FOLHA DE PONTO INDIVIDUAL E OCORRÊNCIAS POR COLABORADOR</span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="font-heading text-[18px] font-bold text-[#14181F]">
-                          Folha Individual por Funcionário —{" "}
-                          {reportPeriodInfo.title} (
-                          {filteredEmployeeReport.length})
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={handleExportEmployeeExcelNoValues}
-                          className="h-8 px-3.5 rounded-full bg-[#10B981]/15 text-[#065F46] border border-[#10B981]/30 text-[12px] font-semibold hover:bg-[#10B981]/25 transition inline-flex items-center gap-1.5 no-print"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>Baixar Folha Geral RH (.xls)</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowFinancialInReport((prev) => !prev)
-                          }
-                          className="h-8 px-3 rounded-full bg-[#F3F2ED] border border-[#E5E4DF] text-[11.5px] font-semibold text-[#14181F] hover:bg-[#E5E4DF] transition no-print"
-                        >
-                          {showFinancialInReport
-                            ? "Ocultar Simulação (R$)"
-                            : "Simular Diárias (R$)"}
-                        </button>
-                      </div>
-                      <p className="text-[12.5px] text-[#6B7280] mt-0.5">
-                        Contagem consolidada de dias normais, plantões,{" "}
-                        <strong>dias adicionais trabalhados na folga</strong>,
-                        férias e todas as trocas detalhadas por data.
-                      </p>
-                    </div>
-                    {showFinancialInReport && (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 no-print">
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase text-[#8A8F98]">
-                    Dia Normal (R$)
-                  </label>
-                  <input
-                    type="number"
-                    value={appState.settings.rate_dia_normal ?? 0}
-                    onChange={(e) =>
-                      setAppState((prev) => ({
-                        ...prev,
-                        settings: {
-                          ...prev.settings,
-                          rate_dia_normal: Number(e.target.value),
-                        },
-                      }))
-                    }
-                    className="w-full h-8 px-2.5 rounded-lg border border-[#E5E4DF] text-[12px] font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase text-[#C2410C]">
-                    Plantão Dom. (R$)
-                  </label>
-                  <input
-                    type="number"
-                    value={appState.settings.rate_plantao_domingo ?? 150}
-                    onChange={(e) =>
-                      setAppState((prev) => ({
-                        ...prev,
-                        settings: {
-                          ...prev.settings,
-                          rate_plantao_domingo: Number(e.target.value),
-                        },
-                      }))
-                    }
-                    className="w-full h-8 px-2.5 rounded-lg border border-[#E5E4DF] text-[12px] font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase text-[#6D28D9]">
-                    Plantão Fer. (R$)
-                  </label>
-                  <input
-                    type="number"
-                    value={appState.settings.rate_plantao_feriado ?? 180}
-                    onChange={(e) =>
-                      setAppState((prev) => ({
-                        ...prev,
-                        settings: {
-                          ...prev.settings,
-                          rate_plantao_feriado: Number(e.target.value),
-                        },
-                      }))
-                    }
-                    className="w-full h-8 px-2.5 rounded-lg border border-[#E5E4DF] text-[12px] font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase text-[#1D4ED8]">
-                    Dia Adicional / Folga (R$)
-                  </label>
-                  <input
-                    type="number"
-                    value={appState.settings.rate_dia_adicional ?? 150}
-                    onChange={(e) =>
-                      setAppState((prev) => ({
-                        ...prev,
-                        settings: {
-                          ...prev.settings,
-                          rate_dia_adicional: Number(e.target.value),
-                        },
-                      }))
-                    }
-                    className="w-full h-8 px-2.5 rounded-lg border border-[#E5E4DF] text-[12px] font-semibold"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[13px]">
-                <thead>
-                  <tr className="border-b border-[#EBEBE6] text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8A8F98]">
-                    <th className="py-2.5 px-2.5">Funcionário</th>
-                    <th className="py-2.5 px-2.5 text-center">Normais</th>
-                    <th className="py-2.5 px-2.5 text-center">Plantão Dom.</th>
-                    <th className="py-2.5 px-2.5 text-center">Plantão Fer.</th>
-                    <th className="py-2.5 px-2.5 text-center">
-                      Dia Adicional
-                    </th>
-                    <th className="py-2.5 px-2.5 text-center">Férias/Aus.</th>
-                    <th className="py-2.5 px-2.5 text-center">Folgas</th>
-                    <th className="py-2.5 px-2.5">
-                      Histórico e Descrições (Férias, Trocas, Adicionais e Obs.)
-                    </th>
-                    <th className="py-2.5 px-2.5 text-right">
-                      Total Trabalhado
-                    </th>
-                    {showFinancialInReport && (
-                      <th className="py-2.5 px-2.5 text-right">
-                        Adicional / Total (R$)
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F2F1EC]">
-                  {filteredEmployeeReport.map((emp) => {
-                    const rNorm = Number(
-                      appState.settings.rate_dia_normal ?? 0
-                    );
-                    const rDom = Number(
-                      appState.settings.rate_plantao_domingo ?? 150
-                    );
-                    const rFer = Number(
-                      appState.settings.rate_plantao_feriado ?? 180
-                    );
-                    const rAdd = Number(
-                      appState.settings.rate_dia_adicional ?? 150
-                    );
-                    const totalFinanceiro =
-                      emp.diasNormais * rNorm +
-                      emp.plantoesDomingo * rDom +
-                      emp.plantoesFeriado * rFer +
-                      emp.diasAdicionais * rAdd;
-
-                    return (
-                      <tr
-                        key={emp.name}
-                        className="hover:bg-[#FBFAF7] align-top"
-                      >
-                        <td className="py-3 px-2.5">
-                          <div className="font-semibold text-[#14181F]">
-                            {emp.name}
-                          </div>
-                          <div className="text-[11px] text-[#8A8F98]">
-                            {emp.teamName} (Grp {emp.group})
-                          </div>
-                        </td>
-                        <td className="py-3 px-2.5 text-center tabular-nums font-medium">
-                          {emp.diasNormais}
-                        </td>
-                        <td className="py-3 px-2.5 text-center tabular-nums">
-                          {emp.plantoesDomingo > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[#F97316]/15 text-[#C2410C] font-bold">
-                              {emp.plantoesDomingo}
-                            </span>
-                          ) : (
-                            <span className="text-[#A3A8B1]">0</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-2.5 text-center tabular-nums">
-                          {emp.plantoesFeriado > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[#8B5CF6]/15 text-[#6D28D9] font-bold">
-                              {emp.plantoesFeriado}
-                            </span>
-                          ) : (
-                            <span className="text-[#A3A8B1]">0</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-2.5 text-center tabular-nums">
-                          {emp.diasAdicionais > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[#3B82F6]/15 text-[#1D4ED8] font-bold">
-                              +{emp.diasAdicionais}
-                            </span>
-                          ) : (
-                            <span className="text-[#A3A8B1]">0</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-2.5 text-center tabular-nums">
-                          {emp.feriasAusencias > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[#EAB308]/25 text-[#854D0E] font-bold">
-                              {emp.feriasAusencias}d
-                            </span>
-                          ) : (
-                            <span className="text-[#A3A8B1]">0</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-2.5 text-center tabular-nums text-[#6B7280]">
-                          {emp.folgas}
-                        </td>
-                        <td className="py-3 px-2.5 min-w-[270px] max-w-[420px]">
-                          {emp.occurrences && emp.occurrences.length > 0 ? (
-                            <div className="space-y-1.5">
-                              {emp.occurrences.map((occ, idx) => (
-                                <div
-                                  key={`${occ.date}-${idx}`}
-                                  className="text-[11.5px] leading-snug p-1.5 rounded-lg bg-[#FBFAF7] border border-[#EBEBE6] flex flex-wrap items-center gap-1.5"
-                                >
-                                  <span className="font-mono font-semibold text-[#14181F] tabular-nums">
-                                    {formatShortDate(occ.date).slice(0, 5)}
-                                  </span>
-                                  <span
-                                    className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                                      occ.color === "domingo"
-                                        ? "bg-[#F97316]/15 text-[#C2410C]"
-                                        : occ.color === "feriado"
-                                        ? "bg-[#8B5CF6]/15 text-[#6D28D9]"
-                                        : occ.color === "adicional"
-                                        ? "bg-[#3B82F6]/15 text-[#1D4ED8]"
-                                        : occ.color === "ferias" ||
-                                          occ.color === "ausencia"
-                                        ? "bg-[#EAB308]/25 text-[#854D0E]"
-                                        : "bg-[#EBEBE6] text-[#42474F]"
-                                    }`}
-                                  >
-                                    {occ.badge}
-                                  </span>
-                                  <span className="text-[#42474F]">
-                                    {occ.description}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-[11.5px] text-[#A3A8B1]">
-                              Sem ocorrências extras no mês
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-2.5 text-right tabular-nums font-bold text-[#065F46] whitespace-nowrap">
-                          {emp.totalTrabalhado} dias
-                        </td>
-                        {showFinancialInReport && (
-                          <td className="py-3 px-2.5 text-right tabular-nums font-bold text-[#14181F] whitespace-nowrap">
-                            {totalFinanceiro.toLocaleString("pt-BR", {
-                              style: "currency",
-                              currency: "BRL",
-                            })}
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t-2 border-[#14181F] bg-[#F3F2ED] font-bold text-[12.5px] text-[#14181F]">
-                    <td className="py-3 px-2.5">
-                      TOTAL CONSOLIDADO ({totalEmps} colaboradores)
-                    </td>
-                    <td className="py-3 px-2.5 text-center tabular-nums">
-                      {totalNormais}
-                    </td>
-                    <td className="py-3 px-2.5 text-center tabular-nums text-[#C2410C]">
-                      {totalPlantoesDom}
-                    </td>
-                    <td className="py-3 px-2.5 text-center tabular-nums text-[#6D28D9]">
-                      {totalPlantoesFer}
-                    </td>
-                    <td className="py-3 px-2.5 text-center tabular-nums text-[#1D4ED8]">
-                      +{totalDiasAdicionais}
-                    </td>
-                    <td className="py-3 px-2.5 text-center tabular-nums text-[#854D0E]">
-                      {totalFeriasAus}d
-                    </td>
-                    <td className="py-3 px-2.5 text-center tabular-nums text-[#42474F]">
-                      {totalFolgas}
-                    </td>
-                    <td className="py-3 px-2.5 text-[11.5px] font-semibold text-[#42474F]">
-                      {allOccurrencesCount} ocorrência(s) registrada(s) no
-                      período
-                    </td>
-                    <td className="py-3 px-2.5 text-right tabular-nums text-[#065F46] whitespace-nowrap">
-                      {totalTrabalhadoGeral} dias
-                    </td>
-                    {showFinancialInReport && (
-                      <td className="py-3 px-2.5 text-right tabular-nums text-[#14181F] whitespace-nowrap">
-                        {filteredEmployeeReport
-                          .reduce((acc, emp) => {
-                            const rNorm = Number(
-                              appState.settings.rate_dia_normal ?? 0
-                            );
-                            const rDom = Number(
-                              appState.settings.rate_plantao_domingo ?? 150
-                            );
-                            const rFer = Number(
-                              appState.settings.rate_plantao_feriado ?? 180
-                            );
-                            const rAdd = Number(
-                              appState.settings.rate_dia_adicional ?? 150
-                            );
-                            return (
-                              acc +
-                              emp.diasNormais * rNorm +
-                              emp.plantoesDomingo * rDom +
-                              emp.plantoesFeriado * rFer +
-                              emp.diasAdicionais * rAdd
-                            );
-                          }, 0)
-                          .toLocaleString("pt-BR", {
-                            style: "currency",
-                            currency: "BRL",
-                          })}
-                      </td>
-                    )}
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
           </div>
               )}
 
@@ -5076,6 +4759,31 @@ export default function AdminView({
                 Salvar Senha de Admin
               </button>
             </form>
+
+            <div className="border-t border-[#EBEBE6] mt-5 pt-5">
+              <h3 className="font-heading text-[15px] font-bold text-[#14181F] mb-1">
+                Sincronização com o GitHub
+              </h3>
+              <p className="text-[12.5px] text-[#6B7280] mb-3">
+                Informe o Token uma vez neste navegador para liberar o botão "Salvar alterações".
+              </p>
+              <form onSubmit={handleSaveGhConfig} className="space-y-3">
+                <input
+                  type="password"
+                  value={ghConfig.token}
+                  onChange={(e) => setGhConfig((prev) => ({ ...prev, token: e.target.value }))}
+                  placeholder="Token do GitHub"
+                  className="w-full h-10 px-3 rounded-xl border border-[#E5E4DF] text-[13px]"
+                  autoComplete="off"
+                />
+                <button
+                  type="submit"
+                  className="px-5 h-10 rounded-full bg-[#14181F] text-white text-[13px] font-semibold hover:bg-[#272D38] transition"
+                >
+                  Salvar configuração do GitHub
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}
