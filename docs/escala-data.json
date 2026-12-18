@@ -1,5 +1,5 @@
 {
-  "updated_at": 1797598831109,
+  "updated_at": 1797598902478,
   "settings": {
     "schedule_anchor": "2026-11-02",
     "anchor_group": "A",
@@ -510,8 +510,8 @@
       "note": "Fernando faltou no plantão por estar passando mal"
     },
     {
-      "id": "ovr-1797598799839",
-      "date": "2026-11-25",
+      "id": "ovr-1797598900776",
+      "date": "2026-12-18",
       "team_id": "6ae3ae28910b0403b224d7a9",
       "member": "Eduardo",
       "member_out": null,
