@@ -3214,6 +3214,10 @@ export default function AdminView({
               {appState.overrides.map((ovr) => {
                 const t = appState.teams.find((x) => x.id === ovr.team_id);
                 const indivMember = ovr.member || ovr.member_out;
+                const teamMembers = getTeamMembersList(ovr.team_id);
+                const remainingWorking = indivMember
+                  ? teamMembers.filter((m) => m !== indivMember)
+                  : [];
                 return (
                   <div
                     key={ovr.id}
