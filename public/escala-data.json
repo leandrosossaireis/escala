@@ -1,5 +1,5 @@
 {
-  "updated_at": 1796664004038,
+  "updated_at": 1797598831109,
   "settings": {
     "schedule_anchor": "2026-11-02",
     "anchor_group": "A",
@@ -508,6 +508,17 @@
       "status": "ausencia",
       "custom_name": "Victor H. / Lucas",
       "note": "Fernando faltou no plantão por estar passando mal"
+    },
+    {
+      "id": "ovr-1797598799839",
+      "date": "2026-11-25",
+      "team_id": "6ae3ae28910b0403b224d7a9",
+      "member": "Eduardo",
+      "member_out": null,
+      "member_in": null,
+      "status": "ausencia",
+      "custom_name": "Eduardo (Ausência) · João V. (Bigode) normal",
+      "note": "Eduardo foi tirar o dente"
     }
   ],
   "absences": [
